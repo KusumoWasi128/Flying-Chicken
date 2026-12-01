@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF595E"/>
+      <stop offset="100%" stop-color="#D62828"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#sky)"/>
+  <ellipse cx="256" cy="445" rx="220" ry="70" fill="#4ADE80"/>
+  <!-- Comb -->
+  <path d="M225 110 C215 65, 255 60, 260 98 C275 62, 315 75, 296 118 Z" fill="#EF233C" stroke="#7F1D1D" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Tail -->
+  <path d="M115 245 L62 215 L88 265 L52 285 L108 302 Z" fill="#7F1D1D" stroke="#450A0A" stroke-width="8" stroke-linejoin="round"/>
+  <!-- Body -->
+  <circle cx="256" cy="272" r="142" fill="url(#body)" stroke="#7F1D1D" stroke-width="12"/>
+  <!-- Belly -->
+  <ellipse cx="268" cy="342" rx="88" ry="62" fill="#FECDD3"/>
+  <!-- Wing -->
+  <ellipse cx="185" cy="285" rx="46" ry="30" transform="rotate(-18 185 285)" fill="#E11D48" stroke="#7F1D1D" stroke-width="8"/>
+  <!-- Eyes -->
+  <circle cx="242" cy="242" r="30" fill="#FFFFFF" stroke="#450A0A" stroke-width="8"/>
+  <circle cx="316" cy="242" r="30" fill="#FFFFFF" stroke="#450A0A" stroke-width="8"/>
+  <circle cx="250" cy="244" r="13" fill="#1E293B"/>
+  <circle cx="322" cy="244" r="13" fill="#1E293B"/>
+  <circle cx="255" cy="238" r="5" fill="#FFFFFF"/>
+  <circle cx="327" cy="238" r="5" fill="#FFFFFF"/>
+  <!-- Eyebrows -->
+  <path d="M204 202 L268 220" stroke="#450A0A" stroke-width="14" stroke-linecap="round"/>
+  <path d="M352 202 L288 220" stroke="#450A0A" stroke-width="14" stroke-linecap="round"/>
+  <!-- Beak -->
+  <polygon points="270,262 346,282 276,304" fill="#FBBF24" stroke="#92400E" stroke-width="8" stroke-linejoin="round"/>
+  <polygon points="274,292 328,290 278,322" fill="#F59E0B" stroke="#92400E" stroke-width="8" stroke-linejoin="round"/>
+</svg>
