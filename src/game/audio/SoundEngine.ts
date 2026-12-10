@@ -1,4 +1,4 @@
-import type { ChickenType, MaterialType } from '../types';
+import type { ChickenType, MaterialType, MusicTheme } from '../types';
 
 class SoundEngineClass {
   private ctx: AudioContext | null = null;
@@ -6,6 +6,7 @@ class SoundEngineClass {
   private sfxEnabled = true;
   private musicTimer: number | null = null;
   private musicStep = 0;
+  private currentTheme: MusicTheme = 'classic';
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
@@ -56,63 +57,179 @@ class SoundEngineClass {
     }
   }
 
+  public setMusicTheme(theme: MusicTheme) {
+    if (this.currentTheme === theme && this.musicTimer !== null) return;
+    this.currentTheme = theme;
+    this.musicStep = 0;
+    if (this.musicEnabled) {
+      this.stopMusic();
+      this.startMusic();
+    }
+  }
+
   public startMusic() {
     if (!this.musicEnabled || this.musicTimer !== null) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Cheerful acoustic bouncy farm melody (C major pentatonic + playful bass)
-    const melody = [
-      523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
-      523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0,
-      587.33, 659.25, 783.99, 880.0, 1046.5, 880.0, 783.99, 659.25,
-      587.33, 659.25, 523.25, 440.0, 392.0, 440.0, 523.25, 0,
-    ];
-    const bass = [
-      130.81, 0, 196.0, 0, 146.83, 0, 196.0, 0,
-      130.81, 0, 196.0, 0, 164.81, 0, 130.81, 0,
-      146.83, 0, 220.0, 0, 174.61, 0, 220.0, 0,
-      196.0, 0, 146.83, 0, 130.81, 0, 196.0, 0,
-    ];
+    const themeConfigs: Record<
+      MusicTheme,
+      {
+        stepMs: number;
+        leadType: OscillatorType;
+        bassType: OscillatorType;
+        leadDur: number;
+        bassDur: number;
+        melody: number[];
+        bass: number[];
+        hihat?: boolean;
+      }
+    > = {
+      classic: {
+        stepMs: 255,
+        leadType: 'triangle',
+        bassType: 'sine',
+        leadDur: 0.22,
+        bassDur: 0.28,
+        melody: [
+          523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
+          523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0,
+          587.33, 659.25, 783.99, 880.0, 1046.5, 880.0, 783.99, 659.25,
+          587.33, 659.25, 523.25, 440.0, 392.0, 440.0, 523.25, 0,
+        ],
+        bass: [
+          130.81, 0, 196.0, 0, 146.83, 0, 196.0, 0,
+          130.81, 0, 196.0, 0, 164.81, 0, 130.81, 0,
+          146.83, 0, 220.0, 0, 174.61, 0, 220.0, 0,
+          196.0, 0, 146.83, 0, 130.81, 0, 196.0, 0,
+        ],
+      },
+      tense: {
+        stepMs: 195,
+        leadType: 'sawtooth',
+        bassType: 'triangle',
+        leadDur: 0.16,
+        bassDur: 0.2,
+        // D harmonic minor tense ostinato
+        melody: [
+          293.66, 0, 349.23, 440.0, 466.16, 440.0, 349.23, 277.18,
+          293.66, 349.23, 440.0, 554.37, 587.33, 554.37, 466.16, 440.0,
+          349.23, 0, 440.0, 466.16, 587.33, 466.16, 440.0, 349.23,
+          277.18, 293.66, 349.23, 277.18, 293.66, 0, 220.0, 0,
+        ],
+        bass: [
+          73.42, 73.42, 0, 110.0, 73.42, 73.42, 0, 103.83,
+          73.42, 73.42, 0, 110.0, 87.31, 0, 82.41, 0,
+          73.42, 73.42, 0, 110.0, 73.42, 73.42, 0, 116.54,
+          69.3, 0, 73.42, 0, 55.0, 0, 73.42, 0,
+        ],
+      },
+      cyber: {
+        stepMs: 165,
+        leadType: 'square',
+        bassType: 'sawtooth',
+        leadDur: 0.14,
+        bassDur: 0.16,
+        hihat: true,
+        // A minor neon synthwave arpeggio
+        melody: [
+          440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25,
+          392.0, 493.88, 587.33, 783.99, 587.33, 493.88, 392.0, 587.33,
+          349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25,
+          329.63, 415.3, 493.88, 659.25, 783.99, 659.25, 493.88, 415.3,
+        ],
+        bass: [
+          110.0, 110.0, 220.0, 110.0, 110.0, 110.0, 220.0, 110.0,
+          98.0, 98.0, 196.0, 98.0, 98.0, 98.0, 196.0, 98.0,
+          87.31, 87.31, 174.61, 87.31, 87.31, 87.31, 174.61, 87.31,
+          82.41, 82.41, 164.81, 82.41, 98.0, 98.0, 123.47, 82.41,
+        ],
+      },
+      cosmic: {
+        stepMs: 290,
+        leadType: 'sine',
+        bassType: 'triangle',
+        leadDur: 0.42,
+        bassDur: 0.52,
+        // Epic E minor space pad & sweeping stellar chimes
+        melody: [
+          659.25, 783.99, 987.77, 1318.5, 1174.66, 987.77, 783.99, 0,
+          587.33, 739.99, 880.0, 1174.66, 987.77, 880.0, 739.99, 0,
+          523.25, 659.25, 783.99, 1046.5, 987.77, 783.99, 659.25, 0,
+          493.88, 659.25, 739.99, 987.77, 1318.5, 0, 987.77, 0,
+        ],
+        bass: [
+          82.41, 0, 164.81, 0, 82.41, 0, 123.47, 0,
+          73.42, 0, 146.83, 0, 73.42, 0, 110.0, 0,
+          65.41, 0, 130.81, 0, 65.41, 0, 98.0, 0,
+          61.74, 0, 123.47, 0, 82.41, 0, 164.81, 0,
+        ],
+      },
+    };
+
+    const cfg = themeConfigs[this.currentTheme];
 
     this.musicTimer = window.setInterval(() => {
       if (!this.musicEnabled || !this.ctx || !this.musicGain) return;
       if (this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
-      const idx = this.musicStep % melody.length;
-      const note = melody[idx];
-      const bassNote = bass[idx];
+      const idx = this.musicStep % cfg.melody.length;
+      const note = cfg.melody[idx];
+      const bassNote = cfg.bass[idx];
 
       if (note > 0) {
         const osc = this.ctx.createOscillator();
         const env = this.ctx.createGain();
-        osc.type = 'triangle';
+        osc.type = cfg.leadType;
         osc.frequency.setValueAtTime(note, now);
+        const peak = this.currentTheme === 'cyber' || this.currentTheme === 'tense' ? 0.2 : 0.34;
         env.gain.setValueAtTime(0.001, now);
-        env.gain.exponentialRampToValueAtTime(0.35, now + 0.02);
-        env.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        osc.connect(env);
+        env.gain.exponentialRampToValueAtTime(peak, now + 0.02);
+        env.gain.exponentialRampToValueAtTime(0.001, now + cfg.leadDur);
+
+        if (this.currentTheme === 'cyber' || this.currentTheme === 'tense') {
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(this.currentTheme === 'cyber' ? 1900 : 1450, now);
+          osc.connect(filter);
+          filter.connect(env);
+        } else {
+          osc.connect(env);
+        }
         env.connect(this.musicGain);
         osc.start(now);
-        osc.stop(now + 0.24);
+        osc.stop(now + cfg.leadDur + 0.03);
       }
 
       if (bassNote > 0) {
         const osc = this.ctx.createOscillator();
         const env = this.ctx.createGain();
-        osc.type = 'sine';
+        osc.type = cfg.bassType;
         osc.frequency.setValueAtTime(bassNote, now);
         env.gain.setValueAtTime(0.001, now);
-        env.gain.exponentialRampToValueAtTime(0.42, now + 0.02);
-        env.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        env.gain.exponentialRampToValueAtTime(0.38, now + 0.025);
+        env.gain.exponentialRampToValueAtTime(0.001, now + cfg.bassDur);
         osc.connect(env);
         env.connect(this.musicGain);
         osc.start(now);
-        osc.stop(now + 0.3);
+        osc.stop(now + cfg.bassDur + 0.03);
+      }
+
+      if (cfg.hihat && idx % 2 === 1) {
+        const osc = this.ctx.createOscillator();
+        const env = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(6400, now);
+        env.gain.setValueAtTime(0.04, now);
+        env.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.connect(env);
+        env.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + 0.045);
       }
 
       this.musicStep++;
-    }, 260);
+    }, cfg.stepMs);
   }
 
   public stopMusic() {
@@ -140,51 +257,118 @@ class SoundEngineClass {
     osc.stop(now + 0.12);
   }
 
+  private scheduleChickenSyllable(
+    ctx: AudioContext,
+    startTime: number,
+    duration: number,
+    type: OscillatorType,
+    freqStart: number,
+    freqMid: number,
+    freqEnd: number,
+    peakGain: number,
+    filterFreq?: number
+  ) {
+    if (!this.sfxGain) return;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freqMid, startTime + duration * 0.42);
+    osc.frequency.exponentialRampToValueAtTime(freqEnd, startTime + duration);
+
+    env.gain.setValueAtTime(0.001, startTime);
+    env.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.022);
+    env.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+    if (filterFreq) {
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(filterFreq, startTime);
+      filt.Q.value = 1.6;
+      osc.connect(filt);
+      filt.connect(env);
+    } else {
+      osc.connect(env);
+    }
+    env.connect(this.sfxGain);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.02);
+  }
+
   public playLaunch(chicken: ChickenType) {
     if (!this.sfxEnabled) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.sfxGain) return;
     const now = ctx.currentTime;
 
-    // Elastic snap + whoosh
+    // Elastic slingshot snap + whoosh
     const snap = ctx.createOscillator();
     const snapEnv = ctx.createGain();
     snap.type = 'sine';
     snap.frequency.setValueAtTime(220, now);
-    snap.frequency.exponentialRampToValueAtTime(75, now + 0.18);
-    snapEnv.gain.setValueAtTime(0.45, now);
-    snapEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    snap.frequency.exponentialRampToValueAtTime(75, now + 0.16);
+    snapEnv.gain.setValueAtTime(0.42, now);
+    snapEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     snap.connect(snapEnv);
     snapEnv.connect(this.sfxGain);
     snap.start(now);
-    snap.stop(now + 0.21);
+    snap.stop(now + 0.19);
 
-    // Distinct chicken voice chirp
-    const voice = ctx.createOscillator();
-    const voiceEnv = ctx.createGain();
-    const basePitch: Record<ChickenType, number> = {
-      rocky: 520,
-      speedy: 780,
-      bomber: 340,
-      heavy: 210,
-      splitter: 880,
-      quake: 420,
-      king_rocky: 260,
-      thunder: 720,
-      phoenix: 620,
-    };
-    const pitch = basePitch[chicken];
-    voice.type = chicken === 'heavy' ? 'sawtooth' : 'square';
-    voice.frequency.setValueAtTime(pitch, now + 0.03);
-    voice.frequency.exponentialRampToValueAtTime(pitch * 1.45, now + 0.14);
-    voice.frequency.exponentialRampToValueAtTime(pitch * 0.9, now + 0.25);
-    voiceEnv.gain.setValueAtTime(0.001, now + 0.02);
-    voiceEnv.gain.exponentialRampToValueAtTime(0.24, now + 0.06);
-    voiceEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    voice.connect(voiceEnv);
-    voiceEnv.connect(this.sfxGain);
-    voice.start(now + 0.02);
-    voice.stop(now + 0.27);
+    // 9 completely unique chicken voices tailored per character (zero duplicates)
+    if (chicken === 'rocky') {
+      // Classic rooster crow ("Ku-ku-ru-yuuk!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.09, 'sawtooth', 480, 620, 520, 0.28, 1250);
+      this.scheduleChickenSyllable(ctx, now + 0.12, 0.09, 'sawtooth', 540, 740, 610, 0.3, 1400);
+      this.scheduleChickenSyllable(ctx, now + 0.22, 0.2, 'sawtooth', 620, 880, 540, 0.32, 1350);
+    } else if (chicken === 'speedy') {
+      // Rapid hyper-fast high chirp + Doppler whistle ("Cip-cip-ciiiip!")
+      this.scheduleChickenSyllable(ctx, now + 0.01, 0.06, 'triangle', 960, 1260, 1020, 0.32);
+      this.scheduleChickenSyllable(ctx, now + 0.08, 0.06, 'triangle', 1080, 1420, 1140, 0.32);
+      this.scheduleChickenSyllable(ctx, now + 0.15, 0.19, 'sine', 920, 1780, 1340, 0.34);
+    } else if (chicken === 'bomber') {
+      // Grumbly baritone hen cluck + sizzle ("Buk-buk-bwaaak!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.1, 'square', 270, 340, 210, 0.26, 780);
+      this.scheduleChickenSyllable(ctx, now + 0.13, 0.17, 'sawtooth', 240, 390, 175, 0.34, 680);
+      const fuse = ctx.createOscillator();
+      const fuseEnv = ctx.createGain();
+      fuse.type = 'triangle';
+      fuse.frequency.setValueAtTime(1900, now + 0.15);
+      fuse.frequency.linearRampToValueAtTime(2600, now + 0.34);
+      fuseEnv.gain.setValueAtTime(0.08, now + 0.15);
+      fuseEnv.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      fuse.connect(fuseEnv);
+      fuseEnv.connect(this.sfxGain);
+      fuse.start(now + 0.15);
+      fuse.stop(now + 0.36);
+    } else if (chicken === 'heavy') {
+      // Giant deep booming rooster squawk ("BWAAAK!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.32, 'sawtooth', 142, 195, 102, 0.44, 480);
+      this.scheduleChickenSyllable(ctx, now + 0.03, 0.31, 'triangle', 147, 202, 106, 0.36, 520);
+    } else if (chicken === 'splitter') {
+      // Trio of cheerful baby-chick chirps ("Cip! Cip! Cip!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.08, 'triangle', 890, 1210, 960, 0.28);
+      this.scheduleChickenSyllable(ctx, now + 0.075, 0.08, 'triangle', 1090, 1460, 1180, 0.28);
+      this.scheduleChickenSyllable(ctx, now + 0.13, 0.1, 'triangle', 1290, 1680, 1340, 0.3);
+    } else if (chicken === 'quake') {
+      // Deep resonant meteor screech-cluck ("KROAAAK!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.11, 'sawtooth', 460, 360, 290, 0.32, 920);
+      this.scheduleChickenSyllable(ctx, now + 0.13, 0.24, 'sawtooth', 390, 240, 130, 0.38, 650);
+    } else if (chicken === 'king_rocky') {
+      // Royal heroic fanfare rooster crow with harmonic fifth ("KU-KU-RU-YUUUK AGUNG!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.09, 'sawtooth', 392, 523.25, 440, 0.28, 1200);
+      this.scheduleChickenSyllable(ctx, now + 0.12, 0.1, 'sawtooth', 440, 587.33, 523.25, 0.3, 1350);
+      this.scheduleChickenSyllable(ctx, now + 0.23, 0.28, 'sawtooth', 523.25, 783.99, 659.25, 0.36, 1500);
+      this.scheduleChickenSyllable(ctx, now + 0.23, 0.28, 'triangle', 783.99, 1174.66, 987.77, 0.24);
+    } else if (chicken === 'thunder') {
+      // Electric crackling chicken squawk ("KRAKK-ZAP-POK!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.16, 'square', 640, 1080, 420, 0.28, 1800);
+      this.scheduleChickenSyllable(ctx, now + 0.14, 0.08, 'square', 1320, 1660, 880, 0.24);
+      this.scheduleChickenSyllable(ctx, now + 0.22, 0.12, 'sawtooth', 760, 1180, 520, 0.26, 1600);
+    } else if (chicken === 'phoenix') {
+      // Soaring mythic solar phoenix cry ("KIIAAAK!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.34, 'sawtooth', 587.33, 1174.66, 880, 0.3, 1950);
+      this.scheduleChickenSyllable(ctx, now + 0.04, 0.32, 'sine', 880, 1760, 1318.5, 0.26);
+    }
   }
 
   public playAbility(chicken: ChickenType) {
@@ -352,6 +536,12 @@ class SoundEngineClass {
       osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
       env.gain.setValueAtTime(vol * 0.9, now);
       env.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    } else if (material === 'ice') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1600 + Math.random() * 450, now);
+      osc.frequency.exponentialRampToValueAtTime(900, now + 0.1);
+      env.gain.setValueAtTime(vol * 0.65, now);
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
     } else if (material === 'energy') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(980 + Math.random() * 220, now);
@@ -390,12 +580,13 @@ class SoundEngineClass {
       return;
     }
 
-    if (material === 'glass' || material === 'energy') {
+    if (material === 'glass' || material === 'energy' || material === 'ice') {
       [0, 0.03, 0.06].forEach((t, i) => {
         const osc = ctx.createOscillator();
         const env = ctx.createGain();
         osc.type = material === 'energy' ? 'square' : 'sine';
-        osc.frequency.setValueAtTime((material === 'energy' ? 1800 : 2400) - i * 350, now + t);
+        const baseFreq = material === 'energy' ? 1800 : material === 'ice' ? 2100 : 2400;
+        osc.frequency.setValueAtTime(baseFreq - i * 320, now + t);
         env.gain.setValueAtTime(0.22, now + t);
         env.gain.exponentialRampToValueAtTime(0.001, now + t + 0.1);
         osc.connect(env);
@@ -507,6 +698,121 @@ class SoundEngineClass {
     env.connect(this.sfxGain);
     osc.start(now);
     osc.stop(now + 0.08);
+  }
+
+  public playBounce() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(680, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(360, now + 0.24);
+    env.gain.setValueAtTime(0.4, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.27);
+  }
+
+  public playWarp() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    [420, 740, 1120].forEach((f, i) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now + i * 0.03);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.6, now + i * 0.03 + 0.15);
+      env.gain.setValueAtTime(0.24, now + i * 0.03);
+      env.gain.exponentialRampToValueAtTime(0.001, now + i * 0.03 + 0.16);
+      osc.connect(env);
+      env.connect(this.sfxGain!);
+      osc.start(now + i * 0.03);
+      osc.stop(now + i * 0.03 + 0.17);
+    });
+  }
+
+  public playShield(activated: boolean) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(activated ? 280 : 740, now);
+    osc.frequency.exponentialRampToValueAtTime(activated ? 660 : 180, now + 0.22);
+    env.gain.setValueAtTime(0.32, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  public playCriticalHit() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    [880, 1318.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + i * 0.04);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + i * 0.04 + 0.15);
+      env.gain.setValueAtTime(0.28, now + i * 0.04);
+      env.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.17);
+      osc.connect(env);
+      env.connect(this.sfxGain!);
+      osc.start(now + i * 0.04);
+      osc.stop(now + i * 0.04 + 0.18);
+    });
+  }
+
+  public playPowerUp() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 1046.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.05);
+      env.gain.setValueAtTime(0.32, now + i * 0.05);
+      env.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.22);
+      osc.connect(env);
+      env.connect(this.sfxGain!);
+      osc.start(now + i * 0.05);
+      osc.stop(now + i * 0.05 + 0.24);
+    });
+  }
+
+  public playAchievement() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    [587.33, 739.99, 880.0, 1174.66].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.07);
+      env.gain.setValueAtTime(0.35, now + i * 0.07);
+      env.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.28);
+      osc.connect(env);
+      env.connect(this.sfxGain!);
+      osc.start(now + i * 0.07);
+      osc.stop(now + i * 0.07 + 0.3);
+    });
   }
 }
 

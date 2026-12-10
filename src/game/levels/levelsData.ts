@@ -145,10 +145,10 @@ export const LEVELS: LevelDefinition[] = [
       { x: -82, y: 101, w: 124, h: 22, material: 'wood' },
       { x: 12, y: 101, w: 120, h: 22, material: 'stone' },
       { x: 108, y: 101, w: 124, h: 22, material: 'wood' },
-      { x: -60, y: 152, w: 22, h: 80, material: 'glass' },
-      { x: 35, y: 152, w: 22, h: 80, material: 'glass' },
+      { x: -60, y: 152, w: 22, h: 80, material: 'ice' },
+      { x: 35, y: 152, w: 22, h: 80, material: 'ice' },
       { x: 95, y: 152, w: 22, h: 80, material: 'wood' },
-      { x: -12, y: 203, w: 126, h: 22, material: 'wood' },
+      { x: -12, y: 203, w: 126, h: 22, material: 'ice' },
       { x: 75, y: 203, w: 80, h: 22, material: 'wood' },
     ],
     enemies: [
@@ -200,14 +200,17 @@ export const LEVELS: LevelDefinition[] = [
       { x: -150, y: 45, w: 24, h: 90, material: 'wood' },
       { x: -60, y: 45, w: 24, h: 90, material: 'wood' },
       { x: -105, y: 101, w: 120, h: 22, material: 'wood' },
-      { x: -135, y: 152, w: 20, h: 80, material: 'glass' },
-      { x: -75, y: 152, w: 20, h: 80, material: 'glass' },
+      { x: -135, y: 152, w: 20, h: 80, material: 'ice' },
+      { x: -75, y: 152, w: 20, h: 80, material: 'ice' },
       { x: -105, y: 203, w: 100, h: 22, material: 'wood' },
       // Right stone bunker
       { x: 45, y: 55, w: 28, h: 110, material: 'stone' },
       { x: 145, y: 55, w: 28, h: 110, material: 'stone' },
       { x: 95, y: 122, w: 136, h: 24, material: 'stone' },
       { x: 95, y: 158, w: 48, h: 48, material: 'wood' },
+    ],
+    elements: [
+      { type: 'fan', x: -355, y: 175, w: 190, h: 240, dirX: 0.45, dirY: -1, strength: 22 },
     ],
     enemies: [
       { x: -105, y: 26, type: 'pig_helmet' },
@@ -271,6 +274,9 @@ export const LEVELS: LevelDefinition[] = [
       { x: -40, y: 174, w: 22, h: 80, material: 'glass' },
       { x: 60, y: 174, w: 22, h: 80, material: 'glass' },
       { x: 10, y: 225, w: 134, h: 22, material: 'stone' },
+    ],
+    elements: [
+      { type: 'bumper', x: -345, y: 38, radius: 38 },
     ],
     enemies: [
       { x: -75, y: 26, type: 'pig_guard' },
@@ -338,6 +344,9 @@ export const LEVELS: LevelDefinition[] = [
       { x: -55, y: 213, w: 118, h: 22, material: 'metal' },
       { x: 122, y: 213, w: 118, h: 22, material: 'metal' },
     ],
+    elements: [
+      { type: 'fan', x: -380, y: 200, w: 200, h: 250, dirX: 0.55, dirY: -0.9, strength: 24 },
+    ],
     enemies: [
       { x: -122, y: 26, type: 'pig_worker' },
       { x: -27, y: 32, type: 'boar_armored' },
@@ -372,6 +381,9 @@ export const LEVELS: LevelDefinition[] = [
       { x: 0, y: 213, w: 118, h: 22, material: 'wood' },
       { x: 82, y: 213, w: 102, h: 22, material: 'stone' },
       { x: 40, y: 254, w: 46, h: 60, material: 'wood' },
+    ],
+    elements: [
+      { type: 'bumper', x: -340, y: 38, radius: 38 },
     ],
     enemies: [
       { x: -115, y: 26, type: 'pig_guard' },
@@ -548,6 +560,9 @@ export const LEVELS: LevelDefinition[] = [
       { x: 80, y: 226, w: 24, h: 60, material: 'wood' },
       { x: 190, y: 226, w: 24, h: 60, material: 'wood' },
     ],
+    elements: [
+      { type: 'bumper', x: -365, y: 38, radius: 38 },
+    ],
     enemies: [
       { x: -95, y: 74, type: 'ngefet_pig' },
       { x: 135, y: 74, type: 'ngefet_pig' },
@@ -681,6 +696,9 @@ export const LEVELS: LevelDefinition[] = [
       { x: 45, y: 236, w: 22, h: 80, material: 'glass' },
       { x: 2, y: 287, w: 118, h: 22, material: 'metal' },
     ],
+    elements: [
+      { type: 'fan', x: -380, y: 190, w: 200, h: 240, dirX: 0.5, dirY: -0.9, strength: 25 },
+    ],
     enemies: [
       { x: -107, y: 70, type: 'mecha_ngefet_pig' },
       { x: 127, y: 70, type: 'mecha_ngefet_pig' },
@@ -711,6 +729,9 @@ export const LEVELS: LevelDefinition[] = [
       { x: 335, y: 85, w: 26, h: 170, material: 'metal' },
       { x: 245, y: 183, w: 212, h: 26, material: 'energy' },
       { x: 245, y: 220, w: 46, h: 48, material: 'tnt' },
+    ],
+    elements: [
+      { type: 'bumper', x: -360, y: 38, radius: 38 },
     ],
     enemies: [
       { x: -187, y: 33, type: 'boar_armored' },
@@ -811,10 +832,14 @@ export const LEVELS: LevelDefinition[] = [
       { x: 165, y: 90, w: 28, h: 180, material: 'metal' },
       { x: 55, y: 193, w: 256, h: 26, material: 'energy' },
       // Sky crystal cap
-      { x: 5, y: 246, w: 22, h: 80, material: 'glass' },
-      { x: 105, y: 246, w: 22, h: 80, material: 'glass' },
+      { x: 5, y: 246, w: 22, h: 80, material: 'ice' },
+      { x: 105, y: 246, w: 22, h: 80, material: 'ice' },
       { x: 55, y: 297, w: 130, h: 22, material: 'stone' },
       { x: 55, y: 230, w: 46, h: 48, material: 'tnt' },
+    ],
+    elements: [
+      { type: 'portal', x: -340, y: 220, radius: 40, pairId: 'A', color: '#22D3EE' },
+      { type: 'portal', x: 55, y: 390, radius: 40, pairId: 'A', color: '#E879F9' },
     ],
     enemies: [
       { x: -157, y: 26, type: 'pig_guard' },
@@ -836,13 +861,17 @@ export const LEVELS: LevelDefinition[] = [
     blocks: [
       { x: -210, y: 90, w: 26, h: 180, material: 'metal' },
       { x: -15, y: 90, w: 26, h: 180, material: 'energy' },
-      { x: -112, y: 193, w: 228, h: 26, material: 'metal' },
+      { x: -112, y: 193, w: 228, h: 26, material: 'ice' },
       { x: -112, y: 230, w: 48, h: 48, material: 'tnt' },
       // Second Citadel
       { x: 25, y: 90, w: 26, h: 180, material: 'energy' },
       { x: 225, y: 90, w: 26, h: 180, material: 'metal' },
-      { x: 125, y: 193, w: 232, h: 26, material: 'energy' },
+      { x: 125, y: 193, w: 232, h: 26, material: 'ice' },
       { x: 125, y: 230, w: 48, h: 48, material: 'tnt' },
+    ],
+    elements: [
+      { type: 'portal', x: -330, y: 210, radius: 40, pairId: 'A', color: '#22D3EE' },
+      { type: 'portal', x: 125, y: 380, radius: 40, pairId: 'A', color: '#E879F9' },
     ],
     enemies: [
       { x: -112, y: 72, type: 'void_ngefet_pig' },
@@ -879,6 +908,11 @@ export const LEVELS: LevelDefinition[] = [
       { x: -60, y: 297, w: 124, h: 22, material: 'metal' },
       { x: 167, y: 230, w: 48, h: 48, material: 'tnt' },
     ],
+    elements: [
+      { type: 'bumper', x: -355, y: 38, radius: 38 },
+      { type: 'portal', x: -350, y: 260, radius: 40, pairId: 'A', color: '#22D3EE' },
+      { type: 'portal', x: 167, y: 350, radius: 40, pairId: 'A', color: '#E879F9' },
+    ],
     enemies: [
       { x: -60, y: 72, type: 'void_ngefet_pig' },
       { x: 167, y: 72, type: 'void_ngefet_pig' },
@@ -911,6 +945,11 @@ export const LEVELS: LevelDefinition[] = [
       { x: 275, y: 193, w: 212, h: 26, material: 'energy' },
       { x: 275, y: 230, w: 48, h: 48, material: 'tnt' },
     ],
+    elements: [
+      { type: 'fan', x: -390, y: 185, w: 200, h: 250, dirX: 0.6, dirY: -0.85, strength: 26 },
+      { type: 'portal', x: -320, y: 280, radius: 40, pairId: 'A', color: '#22D3EE' },
+      { type: 'portal', x: 275, y: 340, radius: 40, pairId: 'A', color: '#E879F9' },
+    ],
     enemies: [
       { x: -190, y: 33, type: 'boar_armored' },
       { x: 32, y: 76, type: 'cyber_general_pig' },
@@ -928,7 +967,7 @@ export const LEVELS: LevelDefinition[] = [
     subtitle: 'Puncak petualangan! Runtuhkan singgasana Kaisar Kegelapan di Gravitasi Rendah!',
     theme: 'cosmic_citadel',
     gravityScale: 0.65,
-    tutorialHint: 'GRAND FINALE! KING Rocky berevolusi dengan kekuatan 25X! Gabungkan Phoenix, Thunder, dan KING Rocky!',
+    tutorialHint: 'GRAND FINALE! KING Rocky berevolusi dengan kekuatan 25X! Gunakan Portal & incar Titik Lemah Kaisar!',
     chickens: ['king_rocky', 'phoenix', 'thunder', 'king_rocky', 'king_rocky', 'bomber'],
     blocks: [
       // Vanguard Energy Bastion
@@ -948,6 +987,11 @@ export const LEVELS: LevelDefinition[] = [
       // Rear Void Guard Chamber
       { x: 355, y: 90, w: 28, h: 180, material: 'metal' },
       { x: 265, y: 210, w: 48, h: 48, material: 'tnt' },
+    ],
+    elements: [
+      { type: 'bumper', x: -380, y: 38, radius: 38 },
+      { type: 'portal', x: -330, y: 250, radius: 40, pairId: 'A', color: '#22D3EE' },
+      { type: 'portal', x: 40, y: 455, radius: 42, pairId: 'A', color: '#FACC15' },
     ],
     enemies: [
       { x: -200, y: 41, type: 'boar_giant' },

@@ -1,7 +1,7 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react';
 import Phaser from 'phaser';
 import { GameScene } from '../game/scenes/GameScene';
-import type { HudSnapshot, LevelResult } from '../game/types';
+import type { AchievementId, HudSnapshot, LevelResult, PowerUpId } from '../game/types';
 
 export interface PhaserGameHandle {
   restart: () => void;
@@ -9,6 +9,8 @@ export interface PhaserGameHandle {
   triggerAbility: () => void;
   toggleCameraOverview: () => void;
   syncSettings: () => void;
+  selectChicken: (queueIndex: number) => void;
+  activatePowerUp: (id: PowerUpId) => void;
 }
 
 interface PhaserGameViewProps {
@@ -16,15 +18,16 @@ interface PhaserGameViewProps {
   runKey: number;
   onHudUpdate: (hud: HudSnapshot) => void;
   onLevelComplete: (result: LevelResult) => void;
+  onAchievementUnlock?: (ids: AchievementId[]) => void;
 }
 
 export const PhaserGameView = React.forwardRef<PhaserGameHandle, PhaserGameViewProps>(
-  ({ levelId, runKey, onHudUpdate, onLevelComplete }, ref) => {
+  ({ levelId, runKey, onHudUpdate, onLevelComplete, onAchievementUnlock }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const gameRef = useRef<Phaser.Game | null>(null);
-    const callbacksRef = useRef({ onHudUpdate, onLevelComplete });
+    const callbacksRef = useRef({ onHudUpdate, onLevelComplete, onAchievementUnlock });
 
-    callbacksRef.current = { onHudUpdate, onLevelComplete };
+    callbacksRef.current = { onHudUpdate, onLevelComplete, onAchievementUnlock };
 
     useImperativeHandle(ref, () => ({
       restart: () => {
@@ -33,6 +36,8 @@ export const PhaserGameView = React.forwardRef<PhaserGameHandle, PhaserGameViewP
           levelId,
           onHudUpdate: (h: HudSnapshot) => callbacksRef.current.onHudUpdate(h),
           onLevelComplete: (r: LevelResult) => callbacksRef.current.onLevelComplete(r),
+          onAchievementUnlock: (ids: AchievementId[]) =>
+            callbacksRef.current.onAchievementUnlock?.(ids),
         });
       },
       setPaused: (paused: boolean) => {
@@ -50,6 +55,14 @@ export const PhaserGameView = React.forwardRef<PhaserGameHandle, PhaserGameViewP
       syncSettings: () => {
         const scene = gameRef.current?.scene.getScene('GameScene') as GameScene | undefined;
         scene?.syncSettings();
+      },
+      selectChicken: (queueIndex: number) => {
+        const scene = gameRef.current?.scene.getScene('GameScene') as GameScene | undefined;
+        scene?.selectChicken(queueIndex);
+      },
+      activatePowerUp: (id: PowerUpId) => {
+        const scene = gameRef.current?.scene.getScene('GameScene') as GameScene | undefined;
+        scene?.activatePowerUp(id);
       },
     }));
 
@@ -88,6 +101,8 @@ export const PhaserGameView = React.forwardRef<PhaserGameHandle, PhaserGameViewP
         levelId,
         onHudUpdate: (h: HudSnapshot) => callbacksRef.current.onHudUpdate(h),
         onLevelComplete: (r: LevelResult) => callbacksRef.current.onLevelComplete(r),
+        onAchievementUnlock: (ids: AchievementId[]) =>
+          callbacksRef.current.onAchievementUnlock?.(ids),
       };
       game.registry.set('gameBridge', bridgeData);
 

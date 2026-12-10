@@ -6,6 +6,8 @@ import { LEVELS } from '../levels/levelsData';
 import { saveManager } from '../systems/SaveManager';
 import { GROUND_Y, renderThemedWorld, WORLD_HEIGHT, WORLD_WIDTH } from '../systems/WorldRenderer';
 import type {
+  AchievementId,
+  ArenaElementDefinition,
   BlockDefinition,
   ChickenType,
   EnemyDefinition,
@@ -14,7 +16,9 @@ import type {
   LevelDefinition,
   LevelResult,
   MaterialType,
+  PowerUpId,
 } from '../types';
+import { ACHIEVEMENTS_CATALOG, CHICKEN_CATALOG, getMusicThemeForWorld } from '../types';
 
 interface BlockEntity {
   kind: 'block';
@@ -40,6 +44,11 @@ interface EnemyEntity {
   defeated: boolean;
   radius: number;
   scoreValue: number;
+  shieldHp?: number;
+  shieldMaxHp?: number;
+  shieldGfx?: Phaser.GameObjects.Graphics;
+  weakSpotGfx?: Phaser.GameObjects.Graphics;
+  weakSpotAngle?: number;
 }
 
 interface ChickenEntity {
@@ -50,14 +59,45 @@ interface ChickenEntity {
   hasCollided: boolean;
   quakePrimed: boolean;
   isMini?: boolean;
+  portalCooldownUntil?: number;
 }
 
-type EntityRef = BlockEntity | EnemyEntity | ChickenEntity;
+interface BumperEntity {
+  kind: 'bumper';
+  sprite: Phaser.Physics.Matter.Image;
+  radius: number;
+  lastBounceAt: number;
+}
+
+interface WindZone {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dirX: number;
+  dirY: number;
+  strength: number;
+  fanSprite: Phaser.GameObjects.Image;
+  streakGfx: Phaser.GameObjects.Graphics;
+  phase: number;
+}
+
+interface PortalNode {
+  x: number;
+  y: number;
+  radius: number;
+  pairId: string;
+  sprite: Phaser.Physics.Matter.Image | Phaser.GameObjects.Image;
+  target?: PortalNode;
+}
+
+type EntityRef = BlockEntity | EnemyEntity | ChickenEntity | BumperEntity;
 
 export interface GameSceneBridge {
   levelId: number;
   onHudUpdate: (hud: HudSnapshot) => void;
   onLevelComplete: (result: LevelResult) => void;
+  onAchievementUnlock?: (ids: AchievementId[]) => void;
 }
 
 const SLINGSHOT_X = 250;
@@ -74,6 +114,7 @@ const MATERIAL_PROPS: Record<
   { hp: number; density: number; friction: number; restitution: number; score: number }
 > = {
   glass: { hp: 24, density: 0.0014, friction: 0.35, restitution: 0.14, score: 500 },
+  ice: { hp: 20, density: 0.0016, friction: 0.03, restitution: 0.16, score: 550 },
   wood: { hp: 52, density: 0.0022, friction: 0.65, restitution: 0.1, score: 650 },
   stone: { hp: 118, density: 0.0044, friction: 0.8, restitution: 0.05, score: 900 },
   metal: { hp: 215, density: 0.0068, friction: 0.7, restitution: 0.08, score: 1200 },
@@ -124,6 +165,9 @@ export class GameScene extends Phaser.Scene {
   private blocks: BlockEntity[] = [];
   private enemies: EnemyEntity[] = [];
   private activeChickens: ChickenEntity[] = [];
+  private bumpers: BumperEntity[] = [];
+  private windZones: WindZone[] = [];
+  private portals: PortalNode[] = [];
   private queueSprites: Phaser.GameObjects.Image[] = [];
 
   private remainingQueue: ChickenType[] = [];
@@ -134,12 +178,25 @@ export class GameScene extends Phaser.Scene {
   private score = 0;
   private blocksDestroyed = 0;
   private enemiesTotal = 0;
+  private turnCount = 0;
+  private bossRocksThrown = 0;
   private settleGraceUntil = 0;
   private flightStartAt = 0;
   private lowSpeedSince = 0;
   private camTargetX = FORTRESS_ORIGIN_X;
-  private panDragStart: { x: number; scrollX: number } | null = null;
+  private camTargetY = ARENA_CENTER_Y;
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private pinchStartDist = 0;
+  private pinchStartZoom = 1;
+  private cameraManualInspect = false;
   private baseZoom = 1;
+  private userZoom = 1;
+
+  private activePowerUps = new Set<PowerUpId>();
+  private shotsFired = 0;
+  private tntDestroyedThisShot = 0;
+  private warpedThisShot = false;
+  private liveUnlockedAchievements: AchievementId[] = [];
 
   constructor() {
     super({ key: 'GameScene' });
@@ -158,6 +215,7 @@ export class GameScene extends Phaser.Scene {
       levelId: data?.levelId ?? regBridge?.levelId ?? 1,
       onHudUpdate: data?.onHudUpdate ?? regBridge?.onHudUpdate ?? (() => {}),
       onLevelComplete: data?.onLevelComplete ?? regBridge?.onLevelComplete ?? (() => {}),
+      onAchievementUnlock: data?.onAchievementUnlock ?? regBridge?.onAchievementUnlock,
     };
     this.bridge = resolved;
     const found = LEVELS.find((l) => l.id === resolved.levelId) ?? LEVELS[0];
@@ -172,6 +230,9 @@ export class GameScene extends Phaser.Scene {
     this.blocks = [];
     this.enemies = [];
     this.activeChickens = [];
+    this.bumpers = [];
+    this.windZones = [];
+    this.portals = [];
     this.queueSprites = [];
     this.remainingQueue = [...this.level.chickens];
     this.loadedChicken = null;
@@ -180,7 +241,20 @@ export class GameScene extends Phaser.Scene {
     this.score = 0;
     this.blocksDestroyed = 0;
     this.enemiesTotal = this.level.enemies.length;
+    this.turnCount = 0;
+    this.bossRocksThrown = 0;
     this.settleGraceUntil = this.time.now + 900;
+    this.activePointers.clear();
+    this.pinchStartDist = 0;
+    this.cameraManualInspect = false;
+    this.activePowerUps.clear();
+    this.shotsFired = 0;
+    this.tntDestroyedThisShot = 0;
+    this.warpedThisShot = false;
+    this.liveUnlockedAchievements = [];
+
+    // Switch dynamic background music per world theme
+    soundEngine.setMusicTheme(getMusicThemeForWorld(this.level.theme));
 
     // Physics world setup
     const gravScale = this.level.gravityScale ?? 1;
@@ -211,18 +285,22 @@ export class GameScene extends Phaser.Scene {
       showTrajectory: settings.trajectoryPreview,
     });
 
-    // Spawn blocks & enemies
+    // Spawn blocks, enemies & interactive arena elements
     this.level.blocks.forEach((b) => this.spawnBlock(b));
     this.level.enemies.forEach((e) => this.spawnEnemy(e));
+    this.level.elements?.forEach((el) => this.spawnArenaElement(el));
+    this.linkPortals();
 
     // Collision listener
     this.matter.world.on('collisionstart', this.handleCollisionStart, this);
 
-    // Input handling
+    // Multi-touch + mouse wheel input handling
+    this.input.addPointer(2);
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
+    this.input.on('wheel', this.onWheelZoom, this);
 
     // Camera setup & responsive resize
     this.cameras.main.setBounds(-100, -250, WORLD_WIDTH + 200, WORLD_HEIGHT + 300);
@@ -231,17 +309,27 @@ export class GameScene extends Phaser.Scene {
 
     // Start showing fortress briefly, then frame both slingshot and fortress cleanly
     this.camTargetX = FORTRESS_ORIGIN_X - 40;
-    this.cameras.main.centerOn(this.camTargetX, ARENA_CENTER_Y);
+    this.camTargetY = ARENA_CENTER_Y;
+    this.cameras.main.centerOn(this.camTargetX, this.camTargetY);
     this.loadNextChicken();
 
     this.time.delayedCall(750, () => {
       if (this.phase === 'intro') {
         this.phase = 'aiming';
-        this.camTargetX = ARENA_CENTER_X;
+        if (!this.cameraManualInspect) {
+          this.camTargetX = ARENA_CENTER_X;
+          this.camTargetY = ARENA_CENTER_Y;
+        }
       }
     });
 
     this.emitHud();
+  }
+
+  private clampUserZoom(z: number): number {
+    const minZ = Math.max(0.42, this.baseZoom * 0.65);
+    const maxZ = Math.min(1.65, this.baseZoom * 1.65);
+    return Phaser.Math.Clamp(z, minZ, maxZ);
   }
 
   private updateCameraZoom() {
@@ -254,6 +342,11 @@ export class GameScene extends Phaser.Scene {
     const fitW = vw / 1280;
     const fitH = vh / 660;
     this.baseZoom = Math.max(0.45, Math.min(1.35, Math.min(fitW, fitH)));
+    if (!this.cameraManualInspect) {
+      this.userZoom = this.baseZoom;
+    } else {
+      this.userZoom = this.clampUserZoom(this.userZoom);
+    }
     this.applyCameraModeZoom();
   }
 
@@ -267,15 +360,33 @@ export class GameScene extends Phaser.Scene {
       cam.setZoom(overviewZoom);
       cam.centerOn(ARENA_CENTER_X + 60, ARENA_CENTER_Y - 15);
     } else {
-      cam.setZoom(this.baseZoom);
-      cam.centerOn(this.camTargetX, ARENA_CENTER_Y);
+      cam.setZoom(this.userZoom);
+      cam.centerOn(this.camTargetX, this.camTargetY);
     }
   }
 
   public toggleCameraOverview() {
     if (this.phase === 'ended') return;
+    this.cameraManualInspect = false;
+    this.userZoom = this.baseZoom;
+    this.camTargetX = ARENA_CENTER_X;
+    this.camTargetY = ARENA_CENTER_Y;
     this.cameraMode = this.cameraMode === 'auto' ? 'overview' : 'auto';
     this.applyCameraModeZoom();
+    this.emitHud();
+  }
+
+  private onWheelZoom(
+    _pointer: Phaser.Input.Pointer,
+    _currentlyOver: unknown,
+    _deltaX: number,
+    deltaY: number
+  ) {
+    if (this.phase === 'ended' || !this.cameras?.main) return;
+    if (this.cameraMode === 'overview') this.cameraMode = 'auto';
+    this.cameraManualInspect = true;
+    this.userZoom = this.clampUserZoom(this.userZoom - deltaY * 0.0009);
+    this.cameras.main.setZoom(this.userZoom);
     this.emitHud();
   }
 
@@ -290,6 +401,88 @@ export class GameScene extends Phaser.Scene {
   public syncSettings() {
     const settings = saveManager.get().settings;
     this.slingshot?.setShowTrajectory(settings.trajectoryPreview);
+  }
+
+  public async activatePowerUp(id: PowerUpId): Promise<boolean> {
+    if (this.phase === 'ended') return false;
+    if (this.activePowerUps.has(id)) return false;
+
+    const ok = await saveManager.consumePowerUp(id);
+    if (!ok) return false;
+
+    this.activePowerUps.add(id);
+    soundEngine.playPowerUp();
+
+    if (id === 'full_aim') {
+      this.slingshot.setFullAim(true);
+      this.spawnPopup(SLINGSHOT_X + 40, SLINGSHOT_Y - 70, 'BIDIK PENUH AKTIF!', '#38BDF8');
+    } else if (id === 'arena_quake') {
+      this.cameras.main.shake(520, 0.028);
+      soundEngine.playExplosion();
+      this.spawnPopup(FORTRESS_ORIGIN_X, 240, 'GEMPA ARENA!', '#FACC15');
+
+      for (const block of [...this.blocks]) {
+        if (block.destroyed) continue;
+        if (block.sprite.body) {
+          block.sprite.applyForce(
+            new Phaser.Math.Vector2((Math.random() - 0.5) * 0.06, -0.055)
+          );
+        }
+        this.damageBlock(block, 48);
+      }
+
+      for (const enemy of [...this.enemies]) {
+        if (enemy.defeated) continue;
+        if (enemy.sprite.body) {
+          enemy.sprite.applyForce(
+            new Phaser.Math.Vector2((Math.random() - 0.5) * 0.04, -0.04)
+          );
+        }
+        this.damageEnemy(enemy, enemy.isBoss ? Math.max(40, enemy.maxHp * 0.08) : 40, false, 1.4);
+      }
+    } else if (id === 'extra_chicken') {
+      const backupType: ChickenType =
+        this.level.id >= 26
+          ? 'phoenix'
+          : this.level.id >= 21
+          ? 'thunder'
+          : this.level.id >= 13
+          ? 'king_rocky'
+          : this.level.id >= 10
+          ? 'quake'
+          : 'bomber';
+      this.remainingQueue.push(backupType);
+      this.renderQueueSprites();
+      this.spawnFeathers(SLINGSHOT_X - 80, GROUND_Y - 40, backupType, 10);
+      this.spawnPopup(SLINGSHOT_X - 60, SLINGSHOT_Y - 65, '+1 AYAM CADANGAN!', '#34D399');
+    }
+
+    this.emitHud();
+    return true;
+  }
+
+  private async grantLiveAchievements(ids: AchievementId[]) {
+    if (ids.length === 0) return;
+    const res = await saveManager.unlockAchievements(ids);
+    if (res.newlyUnlocked.length > 0) {
+      this.liveUnlockedAchievements.push(...res.newlyUnlocked);
+      soundEngine.playAchievement();
+      res.newlyUnlocked.forEach((aid, idx) => {
+        const info = ACHIEVEMENTS_CATALOG.find((a) => a.id === aid);
+        if (info) {
+          this.time.delayedCall(idx * 350, () => {
+            this.spawnPopup(
+              this.camTargetX,
+              210,
+              `PRESTASI: ${info.title.toUpperCase()} (+${info.rewardFeathers} BULU)`,
+              '#FDE047'
+            );
+          });
+        }
+      });
+      this.bridge?.onAchievementUnlock?.(res.newlyUnlocked);
+      this.emitHud();
+    }
   }
 
   private spawnBlock(def: BlockDefinition) {
@@ -341,6 +534,7 @@ export class GameScene extends Phaser.Scene {
     sprite.setDepth(7);
 
     const body = sprite.body as MatterJS.BodyType;
+    const hasBossMechanics = props.isBoss && [15, 20, 25, 30].includes(this.level.id);
     const entity: EnemyEntity = {
       kind: 'enemy',
       sprite,
@@ -353,9 +547,90 @@ export class GameScene extends Phaser.Scene {
       defeated: false,
       radius: props.radius,
       scoreValue: props.score,
+      shieldHp: 0,
+      shieldMaxHp: 0,
+      shieldGfx: hasBossMechanics ? this.add.graphics().setDepth(8) : undefined,
+      weakSpotGfx: hasBossMechanics ? this.add.graphics().setDepth(9) : undefined,
+      weakSpotAngle: -Math.PI * 0.48,
     };
     this.bodyMap.set(body.id, entity);
     this.enemies.push(entity);
+  }
+
+  private spawnArenaElement(def: ArenaElementDefinition) {
+    const worldX = FORTRESS_ORIGIN_X + def.x;
+    const worldY = GROUND_Y - def.y;
+
+    if (def.type === 'bumper') {
+      const radius = def.radius ?? 36;
+      const sprite = this.matter.add.image(worldX, worldY, 'bumper_pad', undefined, {
+        shape: { type: 'circle', radius },
+        isStatic: true,
+        restitution: 1.05,
+        friction: 0.05,
+      });
+      sprite.setScale((radius * 2) / 76).setDepth(6);
+      const body = sprite.body as MatterJS.BodyType;
+      const bumper: BumperEntity = {
+        kind: 'bumper',
+        sprite,
+        radius,
+        lastBounceAt: 0,
+      };
+      this.bodyMap.set(body.id, bumper);
+      this.bumpers.push(bumper);
+    } else if (def.type === 'fan') {
+      const w = def.w ?? 200;
+      const h = def.h ?? 240;
+      const rawDx = def.dirX ?? 0.3;
+      const rawDy = def.dirY ?? -1;
+      const mag = Math.hypot(rawDx, rawDy) || 1;
+      const dirX = rawDx / mag;
+      const dirY = rawDy / mag;
+
+      const fanX = worldX - dirX * (w * 0.32);
+      const fanY = Math.min(GROUND_Y - 34, worldY - dirY * (h * 0.34));
+      const fanSprite = this.add.image(fanX, fanY, 'fan_unit').setDepth(5).setScale(0.86);
+      const streakGfx = this.add.graphics().setDepth(4);
+      this.windZones.push({
+        x: worldX,
+        y: worldY,
+        w,
+        h,
+        dirX,
+        dirY,
+        strength: def.strength ?? 24,
+        fanSprite,
+        streakGfx,
+        phase: 0,
+      });
+    } else if (def.type === 'portal') {
+      const radius = def.radius ?? 40;
+      const sprite = this.add.image(worldX, worldY, 'portal_ring').setDepth(6);
+      sprite.setScale((radius * 2) / 72);
+      if (def.color) {
+        sprite.setTint(Phaser.Display.Color.HexStringToColor(def.color).color);
+      }
+      this.portals.push({
+        x: worldX,
+        y: worldY,
+        radius,
+        pairId: def.pairId ?? 'A',
+        sprite,
+      });
+    }
+  }
+
+  private linkPortals() {
+    for (let i = 0; i < this.portals.length; i++) {
+      const p = this.portals[i];
+      if (p.target) continue;
+      const partner = this.portals.find((other, j) => j !== i && other.pairId === p.pairId);
+      if (partner) {
+        p.target = partner;
+        partner.target = p;
+      }
+    }
   }
 
   private loadNextChicken() {
@@ -367,8 +642,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    const props = CHICKEN_PROPS[nextType];
-    const sprite = this.matter.add.image(SLINGSHOT_X, SLINGSHOT_Y, `chicken_${nextType}_idle`, undefined, {
+    this.mountLoadedChicken(nextType);
+    this.renderQueueSprites();
+    this.emitHud();
+  }
+
+  private mountLoadedChicken(cType: ChickenType) {
+    const props = CHICKEN_PROPS[cType];
+    const sprite = this.matter.add.image(SLINGSHOT_X, SLINGSHOT_Y, `chicken_${cType}_idle`, undefined, {
       shape: { type: 'circle', radius: props.radius },
       density: props.density,
       friction: 0.45,
@@ -383,7 +664,7 @@ export class GameScene extends Phaser.Scene {
     const entity: ChickenEntity = {
       kind: 'chicken',
       sprite,
-      type: nextType,
+      type: cType,
       abilityUsed: false,
       hasCollided: false,
       quakePrimed: false,
@@ -400,8 +681,10 @@ export class GameScene extends Phaser.Scene {
         }
       }
     );
+  }
 
-    // Draw waiting chickens behind slingshot
+  private renderQueueSprites() {
+    this.clearQueueSprites();
     this.remainingQueue.forEach((cType, idx) => {
       const qx = SLINGSHOT_X - 78 - idx * 54;
       const qy = GROUND_Y - 26;
@@ -416,8 +699,28 @@ export class GameScene extends Phaser.Scene {
       });
       this.queueSprites.push(qImg);
     });
+  }
 
+  public selectChicken(queueIndex: number): boolean {
+    if (this.phase !== 'aiming' || !this.loadedChicken || this.slingshot.getIsDragging()) return false;
+    if (queueIndex < 0 || queueIndex >= this.remainingQueue.length) return false;
+
+    const prevLoaded = this.loadedChicken;
+    const prevBody = prevLoaded.sprite.body as MatterJS.BodyType;
+    if (prevBody) this.bodyMap.delete(prevBody.id);
+    prevLoaded.sprite.destroy();
+
+    const chosenType = this.remainingQueue[queueIndex];
+    this.remainingQueue[queueIndex] = prevLoaded.type;
+
+    this.mountLoadedChicken(chosenType);
+    this.renderQueueSprites();
+    soundEngine.playClick();
+    this.spawnFeathers(SLINGSHOT_X, SLINGSHOT_Y, chosenType, 6);
+    const shortName = CHICKEN_CATALOG[chosenType].name.replace(' Chicken', '');
+    this.spawnPopup(SLINGSHOT_X, SLINGSHOT_Y - 52, `SIAP: ${shortName.toUpperCase()}`, '#FDE047');
     this.emitHud();
+    return true;
   }
 
   private clearQueueSprites() {
@@ -430,10 +733,13 @@ export class GameScene extends Phaser.Scene {
     const ch = this.loadedChicken;
     this.loadedChicken = null;
 
+    this.cameraManualInspect = false;
+    this.userZoom = this.baseZoom;
     if (this.cameraMode === 'overview') {
       this.cameraMode = 'auto';
-      this.applyCameraModeZoom();
     }
+    this.camTargetY = ARENA_CENTER_Y;
+    this.applyCameraModeZoom();
 
     ch.sprite.setStatic(false);
     ch.sprite.setSensor(false);
@@ -444,6 +750,10 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'flying';
     this.flightStartAt = this.time.now;
     this.lowSpeedSince = 0;
+
+    this.shotsFired++;
+    this.tntDestroyedThisShot = 0;
+    this.warpedThisShot = false;
 
     soundEngine.playLaunch(ch.type);
     this.spawnFeathers(ch.sprite.x, ch.sprite.y, ch.type, 7);
@@ -592,7 +902,7 @@ export class GameScene extends Phaser.Scene {
 
         if (t.enemy) {
           t.enemy.hasArmor = false;
-          this.damageEnemy(t.enemy, 720);
+          this.damageEnemy(t.enemy, 720, false, 2.2);
         } else if (t.block) {
           this.damageBlock(t.block, 480);
         }
@@ -708,7 +1018,7 @@ export class GameScene extends Phaser.Scene {
       const dist = Phaser.Math.Distance.Between(cx, cy, enemy.sprite.x, enemy.sprite.y);
       if (dist <= radius) {
         const falloff = 1 - dist / radius;
-        this.damageEnemy(enemy, maxDamage * falloff * 1.15);
+        this.damageEnemy(enemy, maxDamage * falloff * 1.15, false, 1.8);
       }
     }
   }
@@ -719,9 +1029,17 @@ export class GameScene extends Phaser.Scene {
 
     const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
-    if (this.phase === 'aiming' && this.loadedChicken) {
+    if (this.phase === 'aiming' && this.loadedChicken && this.activePointers.size === 0) {
       const grabbed = this.slingshot.handlePointerDown(worldPt.x, worldPt.y);
       if (grabbed) return;
+
+      // Allow tapping waiting chickens behind the slingshot to swap order
+      for (let i = 0; i < this.queueSprites.length; i++) {
+        const qs = this.queueSprites[i];
+        if (Phaser.Math.Distance.Between(worldPt.x, worldPt.y, qs.x, qs.y) <= 32) {
+          if (this.selectChicken(i)) return;
+        }
+      }
     }
 
     if (this.phase === 'flying') {
@@ -729,9 +1047,14 @@ export class GameScene extends Phaser.Scene {
       if (activated) return;
     }
 
-    // Allow dragging camera horizontally when aiming/intro to inspect the fortress
+    // Track pointer for free pan & pinch-to-zoom camera inspection
     if (this.phase === 'aiming' || this.phase === 'intro') {
-      this.panDragStart = { x: pointer.x, scrollX: this.cameras.main.scrollX };
+      this.activePointers.set(pointer.id, { x: pointer.x, y: pointer.y });
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        this.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        this.pinchStartZoom = this.userZoom;
+      }
     }
   }
 
@@ -742,19 +1065,42 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.panDragStart && pointer.isDown && this.cameraMode === 'auto') {
-      const dx = (this.panDragStart.x - pointer.x) / this.cameras.main.zoom;
-      this.cameras.main.scrollX = Phaser.Math.Clamp(
-        this.panDragStart.scrollX + dx,
-        0,
-        WORLD_WIDTH - this.scale.width / this.cameras.main.zoom
-      );
-      this.camTargetX = this.cameras.main.scrollX + (this.scale.width / this.cameras.main.zoom) * 0.5;
+    const prev = this.activePointers.get(pointer.id);
+    if (!prev || !pointer.isDown) return;
+
+    const dxScreen = pointer.x - prev.x;
+    const dyScreen = pointer.y - prev.y;
+    this.activePointers.set(pointer.id, { x: pointer.x, y: pointer.y });
+
+    if (this.cameraMode === 'overview') {
+      this.cameraMode = 'auto';
+    }
+    this.cameraManualInspect = true;
+
+    const cam = this.cameras.main;
+    if (this.activePointers.size >= 2) {
+      const pts = Array.from(this.activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (this.pinchStartDist > 12) {
+        const ratio = dist / this.pinchStartDist;
+        this.userZoom = this.clampUserZoom(this.pinchStartZoom * ratio);
+        cam.setZoom(this.userZoom);
+      }
+      this.camTargetX = Phaser.Math.Clamp(this.camTargetX - (dxScreen * 0.5) / cam.zoom, 140, WORLD_WIDTH - 140);
+      this.camTargetY = Phaser.Math.Clamp(this.camTargetY - (dyScreen * 0.5) / cam.zoom, 120, GROUND_Y - 60);
+      cam.centerOn(this.camTargetX, this.camTargetY);
+      this.emitHud();
+    } else {
+      this.camTargetX = Phaser.Math.Clamp(this.camTargetX - dxScreen / cam.zoom, 140, WORLD_WIDTH - 140);
+      this.camTargetY = Phaser.Math.Clamp(this.camTargetY - dyScreen / cam.zoom, 120, GROUND_Y - 60);
+      cam.centerOn(this.camTargetX, this.camTargetY);
     }
   }
 
-  private onPointerUp() {
-    this.panDragStart = null;
+  private onPointerUp(pointer: Phaser.Input.Pointer) {
+    this.activePointers.delete(pointer.id);
+    this.pinchStartDist = 0;
+
     if (this.slingshot.getIsDragging()) {
       const launched = this.slingshot.handlePointerUp();
       if (!launched && this.loadedChicken) {
@@ -793,8 +1139,32 @@ export class GameScene extends Phaser.Scene {
   ) {
     if (!target) return;
 
-    // Handle chicken collision expression + meteor quake trigger
+    // Handle chicken collision expression + bumper bounce + meteor quake trigger
     if (target.kind === 'chicken') {
+      if (other?.kind === 'bumper') {
+        if (this.time.now - other.lastBounceAt > 120) {
+          other.lastBounceAt = this.time.now;
+          const dx = target.sprite.x - other.sprite.x;
+          const dy = target.sprite.y - other.sprite.y;
+          const ang = Math.atan2(dy, dx);
+          const body = target.sprite.body as MatterJS.BodyType;
+          const curSpeed = Math.max(18, Math.hypot(body.velocity.x, body.velocity.y) * 1.25);
+          const vx = Math.cos(ang) * curSpeed;
+          const vy = Math.min(-13.5, Math.sin(ang) * curSpeed - 4);
+          target.sprite.setVelocity(vx, vy);
+          soundEngine.playBounce();
+          this.tweens.add({
+            targets: other.sprite,
+            scaleX: (other.radius * 2.5) / 76,
+            scaleY: (other.radius * 2.5) / 76,
+            duration: 95,
+            yoyo: true,
+          });
+          this.spawnPopup(other.sprite.x, other.sprite.y - 46, 'BOING!', '#FACC15');
+        }
+        return;
+      }
+
       if (!target.hasCollided && impactSpeed > 2.2) {
         target.hasCollided = true;
         target.sprite.setTexture(`chicken_${target.type}_impact`);
@@ -827,9 +1197,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (target.kind === 'bumper') return;
+
     // Calculate effective kinetic impact energy
     const otherMass = otherBody.isStatic ? targetBody.mass * 1.15 : Math.min(18, otherBody.mass);
     let baseDamage = impactSpeed * (0.95 + otherMass * 0.35);
+    let isWeakSpotCrit = false;
 
     if (other?.kind === 'chicken') {
       const cProp = CHICKEN_PROPS[other.type];
@@ -837,7 +1210,7 @@ export class GameScene extends Phaser.Scene {
       baseDamage *= cProp.power * krScale * 1.35;
 
       if (target.kind === 'block') {
-        if (other.type === 'speedy' && (target.material === 'glass' || target.material === 'wood')) {
+        if (other.type === 'speedy' && (target.material === 'glass' || target.material === 'wood' || target.material === 'ice')) {
           baseDamage *= 1.9;
         } else if (
           (other.type === 'heavy' || other.type === 'quake' || other.type === 'king_rocky') &&
@@ -846,8 +1219,16 @@ export class GameScene extends Phaser.Scene {
           baseDamage *= 1.85;
         } else if (other.type === 'thunder' && (target.material === 'energy' || target.material === 'metal')) {
           baseDamage *= 2.8;
-        } else if (other.type === 'rocky' && target.material === 'wood') {
+        } else if (other.type === 'rocky' && (target.material === 'wood' || target.material === 'ice')) {
           baseDamage *= 1.45;
+        }
+      } else if (target.kind === 'enemy' && target.isBoss && target.weakSpotGfx) {
+        const wsAngle = target.weakSpotAngle ?? -Math.PI * 0.48;
+        const wsX = target.sprite.x + Math.cos(wsAngle) * (target.radius * 0.78);
+        const wsY = target.sprite.y + Math.sin(wsAngle) * (target.radius * 0.78);
+        if (Phaser.Math.Distance.Between(other.sprite.x, other.sprite.y, wsX, wsY) <= 46) {
+          isWeakSpotCrit = true;
+          baseDamage *= 2.5;
         }
       }
     }
@@ -859,7 +1240,16 @@ export class GameScene extends Phaser.Scene {
       }
     } else if (target.kind === 'enemy') {
       if (baseDamage > 2.6) {
-        this.damageEnemy(target, baseDamage);
+        if (isWeakSpotCrit) {
+          soundEngine.playCriticalHit();
+          this.spawnPopup(target.sprite.x, target.sprite.y - target.radius - 26, 'TITIK LEMAH! 2.5X', '#FACC15');
+          saveManager.incrementAchievementStat('weakSpotHits', 1).then((s) => {
+            if (s.achievementStats.weakSpotHits >= 3) {
+              this.grantLiveAchievements(['weak_spot_hunter']);
+            }
+          });
+        }
+        this.damageEnemy(target, baseDamage, isWeakSpotCrit);
       }
     }
   }
@@ -883,7 +1273,19 @@ export class GameScene extends Phaser.Scene {
       if (body) this.bodyMap.delete(body.id);
       block.sprite.destroy();
 
+      if (mat === 'ice') {
+        saveManager.incrementAchievementStat('iceDestroyed', 1).then((s) => {
+          if (s.achievementStats.iceDestroyed >= 15) {
+            this.grantLiveAchievements(['ice_breaker']);
+          }
+        });
+      }
+
       if (mat === 'tnt') {
+        this.tntDestroyedThisShot++;
+        if (this.tntDestroyedThisShot >= 3) {
+          this.grantLiveAchievements(['triple_tnt']);
+        }
         this.detonateExplosion(bx, by, 250, 440);
         this.spawnPopup(bx, by - 36, 'KABOOM!', '#EF4444');
       }
@@ -905,13 +1307,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private damageEnemy(enemy: EnemyEntity, amount: number) {
+  private damageEnemy(enemy: EnemyEntity, amount: number, bypassShield = false, shieldMult = 1) {
     if (enemy.defeated) return;
 
     // Armored enemies absorb 35% damage until armor breaks
     let effectiveDamage = amount;
     if (enemy.hasArmor && !enemy.isBoss) {
       effectiveDamage *= 0.65;
+    }
+
+    // Active Boss Energy Shield absorbs 75% of direct damage until shattered
+    if ((enemy.shieldHp ?? 0) > 0 && !bypassShield) {
+      enemy.shieldHp = Math.max(0, (enemy.shieldHp ?? 0) - effectiveDamage * shieldMult);
+      effectiveDamage *= 0.25;
+      if (enemy.shieldHp <= 0) {
+        enemy.shieldHp = 0;
+        enemy.shieldGfx?.clear();
+        soundEngine.playShield(false);
+        this.spawnPopup(enemy.sprite.x, enemy.sprite.y - enemy.radius - 20, 'PERISAI HANCUR!', '#22D3EE');
+      }
     }
 
     enemy.hp -= effectiveDamage;
@@ -947,6 +1361,8 @@ export class GameScene extends Phaser.Scene {
   private defeatEnemy(enemy: EnemyEntity) {
     if (enemy.defeated) return;
     enemy.defeated = true;
+    enemy.shieldGfx?.destroy();
+    enemy.weakSpotGfx?.destroy();
     soundEngine.playEnemyDefeat(enemy.isBoar, enemy.isBoss);
     this.addScore(enemy.scoreValue, enemy.sprite.x, enemy.sprite.y, enemy.isBoss ? '#FBBF24' : '#4ADE80');
 
@@ -967,6 +1383,11 @@ export class GameScene extends Phaser.Scene {
       this.spawnPopup(enemy.sprite.x, enemy.sprite.y - 60, 'RAJA DIKALAHKAN!', '#FACC15');
     }
 
+    if (this.warpedThisShot) {
+      saveManager.incrementAchievementStat('portalWins', 1);
+      this.grantLiveAchievements(['portal_trick']);
+    }
+
     const body = enemy.sprite.body as MatterJS.BodyType;
     if (body) this.bodyMap.delete(body.id);
     enemy.sprite.destroy();
@@ -977,11 +1398,13 @@ export class GameScene extends Phaser.Scene {
     const texMap: Record<MaterialType, string> = {
       wood: 'p_wood',
       glass: 'p_glass',
+      ice: 'p_ice',
       stone: 'p_stone',
       metal: 'p_metal',
       tnt: 'p_tnt',
       energy: 'p_energy',
     };
+    const qty = material === 'glass' || material === 'energy' || material === 'ice' ? 14 : 9;
     const emitter = this.add.particles(x, y, texMap[material], {
       speed: { min: 60, max: 240 },
       angle: { min: 180, max: 360 },
@@ -990,10 +1413,10 @@ export class GameScene extends Phaser.Scene {
       scale: { start: 1, end: 0.3 },
       alpha: { start: 1, end: 0 },
       lifespan: 520,
-      quantity: material === 'glass' || material === 'energy' ? 14 : 9,
+      quantity: qty,
       emitting: false,
     }).setDepth(16);
-    emitter.explode(material === 'glass' || material === 'energy' ? 14 : 9);
+    emitter.explode(qty);
     this.time.delayedCall(600, () => emitter.destroy());
   }
 
@@ -1061,20 +1484,99 @@ export class GameScene extends Phaser.Scene {
 
     if (this.phase === 'ended' || !this.matter.world.enabled) return;
 
-    // Out-of-bounds enemy defeat check
+    // Spin portals & check cosmic teleportation for flying chickens
+    for (const p of this.portals) {
+      p.sprite.rotation += 2.2 * dtSec;
+      if (this.phase === 'flying' && p.target) {
+        for (const ch of this.activeChickens) {
+          if (!ch.sprite.active || !ch.sprite.body) continue;
+          if ((ch.portalCooldownUntil ?? 0) > this.time.now) continue;
+          if (Phaser.Math.Distance.Between(ch.sprite.x, ch.sprite.y, p.x, p.y) <= p.radius + 14) {
+            ch.portalCooldownUntil = this.time.now + 750;
+            this.warpedThisShot = true;
+            const body = ch.sprite.body as MatterJS.BodyType;
+            const vx = body.velocity.x * 1.06;
+            const vy = body.velocity.y * 1.06;
+            ch.sprite.setPosition(p.target.x, p.target.y);
+            ch.sprite.setVelocity(vx, vy);
+            soundEngine.playWarp();
+            this.spawnPopup(p.target.x, p.target.y - 44, 'WARP!', '#E879F9');
+            this.spawnDebris(p.target.x, p.target.y, 'energy');
+          }
+        }
+      }
+    }
+
+    // Spin wind fans, animate wind streaks & apply aerodynamic lift/push to flying chickens
+    for (const wz of this.windZones) {
+      wz.fanSprite.rotation += 10 * dtSec;
+      wz.phase = (wz.phase + dtSec * 1.6) % 1;
+      wz.streakGfx.clear();
+      wz.streakGfx.lineStyle(2.5, 0xbae6fd, 0.42);
+      for (let i = -2; i <= 2; i++) {
+        const perpX = -wz.dirY * (i * 28);
+        const perpY = wz.dirX * (i * 28);
+        const travel = ((wz.phase + (i + 2) * 0.19) % 1) - 0.5;
+        const sx = wz.x + perpX + wz.dirX * (travel * wz.w * 0.7);
+        const sy = wz.y + perpY + wz.dirY * (travel * wz.h * 0.7);
+        wz.streakGfx.beginPath();
+        wz.streakGfx.moveTo(sx, sy);
+        wz.streakGfx.lineTo(sx + wz.dirX * 36, sy + wz.dirY * 36);
+        wz.streakGfx.strokePath();
+      }
+
+      if (this.phase === 'flying') {
+        for (const ch of this.activeChickens) {
+          if (!ch.sprite.active || !ch.sprite.body) continue;
+          if (Math.abs(ch.sprite.x - wz.x) <= wz.w * 0.5 && Math.abs(ch.sprite.y - wz.y) <= wz.h * 0.5) {
+            const body = ch.sprite.body as MatterJS.BodyType;
+            ch.sprite.setVelocity(
+              body.velocity.x + wz.dirX * wz.strength * dtSec,
+              body.velocity.y + wz.dirY * wz.strength * dtSec
+            );
+          }
+        }
+      }
+    }
+
+    // Out-of-bounds enemy defeat check & Boss active Weak Spot / Shield graphics
     for (const enemy of this.enemies) {
       if (enemy.defeated) continue;
       if (enemy.sprite.x < -120 || enemy.sprite.x > WORLD_WIDTH + 150 || enemy.sprite.y > WORLD_HEIGHT + 80) {
         this.defeatEnemy(enemy);
+        continue;
+      }
+
+      if (enemy.weakSpotGfx) {
+        const osc = Math.sin(this.time.now * 0.0022);
+        enemy.weakSpotAngle = -Math.PI * 0.52 + osc * 0.55;
+        const wsX = enemy.sprite.x + Math.cos(enemy.weakSpotAngle) * (enemy.radius * 0.78);
+        const wsY = enemy.sprite.y + Math.sin(enemy.weakSpotAngle) * (enemy.radius * 0.78);
+        enemy.weakSpotGfx.clear();
+        enemy.weakSpotGfx.fillStyle(0xfef08a, 0.85);
+        enemy.weakSpotGfx.lineStyle(2.5, 0xef4444, 1);
+        enemy.weakSpotGfx.fillCircle(wsX, wsY, 10 + osc * 2);
+        enemy.weakSpotGfx.strokeCircle(wsX, wsY, 14);
+      }
+
+      if (enemy.shieldGfx) {
+        enemy.shieldGfx.clear();
+        if ((enemy.shieldHp ?? 0) > 0) {
+          const pulse = 0.45 + 0.2 * Math.sin(this.time.now * 0.006);
+          enemy.shieldGfx.lineStyle(5, 0x22d3ee, 0.95);
+          enemy.shieldGfx.fillStyle(0x06b6d4, pulse * 0.35);
+          enemy.shieldGfx.fillCircle(enemy.sprite.x, enemy.sprite.y, enemy.radius + 16);
+          enemy.shieldGfx.strokeCircle(enemy.sprite.x, enemy.sprite.y, enemy.radius + 16);
+        }
       }
     }
 
     // Check immediate victory when all enemies are defeated and debris is slowing
     const aliveEnemies = this.enemies.filter((e) => !e.defeated).length;
 
-    // Camera follow logic
+    // Camera follow logic (respects manual pan & pinch-zoom inspection)
     const settings = saveManager.get().settings;
-    if (this.cameraMode === 'auto' && !this.panDragStart) {
+    if (this.cameraMode === 'auto' && this.activePointers.size === 0 && !this.cameraManualInspect) {
       if (this.phase === 'flying' && this.activeChickens.length > 0 && settings.cameraFollow) {
         this.camTargetX = Phaser.Math.Clamp(
           this.activeChickens[0].sprite.x + 80,
@@ -1085,8 +1587,10 @@ export class GameScene extends Phaser.Scene {
 
       const cam = this.cameras.main;
       const curCenterX = cam.scrollX + cam.width * 0.5;
+      const curCenterY = cam.scrollY + cam.height * 0.5;
       const nextCenterX = Phaser.Math.Linear(curCenterX, this.camTargetX, 0.08);
-      cam.centerOn(nextCenterX, ARENA_CENTER_Y);
+      const nextCenterY = Phaser.Math.Linear(curCenterY, this.camTargetY, 0.08);
+      cam.centerOn(nextCenterX, nextCenterY);
     }
 
     // Turn / settle detection
@@ -1136,6 +1640,68 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private triggerBossCounterTurn() {
+    if (![15, 20, 25, 30].includes(this.level.id)) return;
+    const aliveBoss = this.enemies.find((e) => e.isBoss && !e.defeated);
+    if (!aliveBoss) return;
+
+    if (this.turnCount % 2 === 0) {
+      // Activate periodic Boss Energy Shield every 2 turns
+      if ((aliveBoss.shieldHp ?? 0) <= 0) {
+        const shieldMap: Record<number, number> = {
+          15: 110,
+          20: 1800,
+          25: 1200,
+          30: 3800,
+        };
+        const shieldVal = shieldMap[this.level.id] ?? 200;
+        aliveBoss.shieldHp = shieldVal;
+        aliveBoss.shieldMaxHp = shieldVal;
+        soundEngine.playShield(true);
+        this.spawnPopup(
+          aliveBoss.sprite.x,
+          aliveBoss.sprite.y - aliveBoss.radius - 32,
+          'PERISAI BOS AKTIF!',
+          '#22D3EE'
+        );
+      }
+    } else if (this.bossRocksThrown < 3 && aliveBoss.hp < aliveBoss.maxHp * 0.9) {
+      // Boss throws a defensive stone barrier in front of itself
+      this.bossRocksThrown++;
+      const spawnX = aliveBoss.sprite.x - aliveBoss.radius - 46;
+      const spawnY = Math.max(180, aliveBoss.sprite.y - 78);
+      const texKey = TextureGenerator.ensureBlockTexture(this, 'stone', 42, 46, 0);
+      const rockSprite = this.matter.add.image(spawnX, spawnY, texKey, undefined, {
+        density: MATERIAL_PROPS.stone.density,
+        friction: MATERIAL_PROPS.stone.friction,
+        restitution: 0.1,
+        frictionAir: 0.012,
+      });
+      rockSprite.setDepth(6);
+      rockSprite.setVelocity(-3.2, -3.5);
+      const rockBody = rockSprite.body as MatterJS.BodyType;
+      const rockEntity: BlockEntity = {
+        kind: 'block',
+        sprite: rockSprite,
+        material: 'stone',
+        w: 42,
+        h: 46,
+        hp: MATERIAL_PROPS.stone.hp * 0.85,
+        maxHp: MATERIAL_PROPS.stone.hp * 0.85,
+        damageStage: 0,
+        destroyed: false,
+      };
+      this.bodyMap.set(rockBody.id, rockEntity);
+      this.blocks.push(rockEntity);
+      this.spawnPopup(
+        aliveBoss.sprite.x,
+        aliveBoss.sprite.y - aliveBoss.radius - 30,
+        'BOS LEMPAR BATU!',
+        '#FB923C'
+      );
+    }
+  }
+
   private finishTurn(aliveEnemies: number) {
     // Cleanup spent chickens
     for (const ch of this.activeChickens) {
@@ -1154,6 +1720,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.remainingQueue.length > 0) {
+      this.turnCount++;
+      this.triggerBossCounterTurn();
       this.phase = 'aiming';
       this.camTargetX = ARENA_CENTER_X;
       this.loadNextChicken();
@@ -1187,10 +1755,34 @@ export class GameScene extends Phaser.Scene {
 
     let isNewBest = false;
     let newlyUnlockedChicken: ChickenType | undefined;
+    let earnedFeathers = 0;
+    const newlyUnlockedAchievements: AchievementId[] = [...this.liveUnlockedAchievements];
+
     if (won) {
       const res = await saveManager.recordLevelWin(this.level.id, finalScore, stars);
       isNewBest = res.isNewBest;
       newlyUnlockedChicken = res.newlyUnlockedChicken;
+      earnedFeathers += res.earnedFeathers;
+
+      const totalStars = Object.values(res.save.starsByLevel).reduce((sum, s) => sum + s, 0);
+      const endCandidates: AchievementId[] = ['first_win'];
+      if ([15, 20, 25, 30].includes(this.level.id) && this.shotsFired <= 2) {
+        endCandidates.push('king_slayer_2');
+      }
+      if (totalStars >= 30) {
+        endCandidates.push('star_collector_30');
+      }
+      if (this.level.id === 30) {
+        endCandidates.push('emperor_down');
+      }
+
+      const achRes = await saveManager.unlockAchievements(endCandidates);
+      if (achRes.newlyUnlocked.length > 0) {
+        newlyUnlockedAchievements.push(...achRes.newlyUnlocked);
+        earnedFeathers += achRes.rewardFeathers;
+        soundEngine.playAchievement();
+        this.bridge?.onAchievementUnlock?.(achRes.newlyUnlocked);
+      }
     }
 
     const enemiesDefeated = this.enemies.filter((e) => e.defeated).length;
@@ -1208,6 +1800,8 @@ export class GameScene extends Phaser.Scene {
         unusedChickenBonus,
         isNewBest,
         newlyUnlockedChicken,
+        earnedFeathers,
+        newlyUnlockedAchievements: Array.from(new Set(newlyUnlockedAchievements)),
       });
     });
   }
@@ -1263,6 +1857,24 @@ export class GameScene extends Phaser.Scene {
         this.activeChickens[0].type === 'phoenix');
 
     const save = saveManager.get();
+    const activePrimaryBoss = sameTypeBosses.find((b) => !b.defeated) ?? null;
+    const bossShieldHp =
+      activePrimaryBoss && (activePrimaryBoss.shieldHp ?? 0) > 0
+        ? Math.ceil(activePrimaryBoss.shieldHp ?? 0)
+        : null;
+    const bossShieldMaxHp =
+      bossShieldHp && activePrimaryBoss ? activePrimaryBoss.shieldMaxHp ?? null : null;
+    const bossMechanicHint =
+      activePrimaryBoss && [15, 20, 25, 30].includes(this.level.id)
+        ? bossShieldHp
+          ? 'Perisai Aktif! Bidik Titik Lemah (2.5x) atau hancurkan dengan Petir/Ledakan'
+          : 'Incar Titik Lemah berkilau di atas bos untuk Damage 2.5x!'
+        : null;
+    const canSwapChicken =
+      this.phase === 'aiming' &&
+      Boolean(this.loadedChicken) &&
+      this.remainingQueue.length > 0 &&
+      !this.slingshot?.getIsDragging();
 
     this.bridge?.onHudUpdate?.({
       levelId: this.level.id,
@@ -1282,6 +1894,15 @@ export class GameScene extends Phaser.Scene {
       bossHp,
       bossMaxHp,
       bossName,
+      bossShieldHp,
+      bossShieldMaxHp,
+      bossMechanicHint,
+      canSwapChicken,
+      goldenFeathers: save.goldenFeathers,
+      powerUpInventory: { ...save.powerUpInventory },
+      activePowerUps: Array.from(this.activePowerUps),
+      canUsePowerUps: this.phase === 'aiming' || this.phase === 'intro',
+      cameraZoom: this.baseZoom > 0 ? Number((this.userZoom / this.baseZoom).toFixed(2)) : 1,
       kingRockyPowerScale: this.getKingRockyScale(),
       tutorialHint: this.level.tutorialHint,
       cameraMode: this.cameraMode,

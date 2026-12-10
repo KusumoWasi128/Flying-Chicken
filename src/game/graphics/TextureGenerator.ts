@@ -1571,6 +1571,13 @@ function drawMaterialBlock(
         highlight: '#ECFEFF',
         grain: '#22D3EE',
       },
+      ice: {
+        top: 'rgba(224, 242, 254, 0.94)',
+        bottom: 'rgba(125, 211, 252, 0.88)',
+        border: '#0284C7',
+        highlight: '#FFFFFF',
+        grain: '#BAE6FD',
+      },
     };
 
     const c = colors[material];
@@ -1680,11 +1687,27 @@ function drawMaterialBlock(
       ctx.beginPath();
       ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.18, 0, Math.PI * 2);
       ctx.fill();
+    } else if (material === 'ice') {
+      // Glossy icy facets & frost sparkles
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.beginPath();
+      ctx.moveTo(5, 5);
+      ctx.lineTo(w * 0.55, 5);
+      ctx.lineTo(w * 0.22, h - 5);
+      ctx.lineTo(5, h - 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#E0F2FE';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.65, h * 0.25);
+      ctx.lineTo(w * 0.82, h * 0.55);
+      ctx.stroke();
     }
 
     // Cracks for damage
     if (damageLevel >= 1) {
-      ctx.strokeStyle = material === 'glass' || material === 'energy' ? '#FFFFFF' : '#0F172A';
+      ctx.strokeStyle = material === 'glass' || material === 'energy' || material === 'ice' ? '#FFFFFF' : '#0F172A';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(w * 0.25, 2);
@@ -1693,7 +1716,7 @@ function drawMaterialBlock(
       ctx.stroke();
     }
     if (damageLevel === 2) {
-      ctx.strokeStyle = material === 'glass' || material === 'energy' ? '#FFFFFF' : '#0F172A';
+      ctx.strokeStyle = material === 'glass' || material === 'energy' || material === 'ice' ? '#FFFFFF' : '#0F172A';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(w * 0.78, h - 2);
@@ -1708,6 +1731,7 @@ function drawParticlesAndProps(scene: Phaser.Scene) {
   const particleDefs: Array<{ key: string; color: string; size: number; circle?: boolean }> = [
     { key: 'p_wood', color: '#D97706', size: 16 },
     { key: 'p_glass', color: '#BAE6FD', size: 14 },
+    { key: 'p_ice', color: '#E0F2FE', size: 14 },
     { key: 'p_stone', color: '#64748B', size: 15 },
     { key: 'p_metal', color: '#CBD5E1', size: 13 },
     { key: 'p_tnt', color: '#EF4444', size: 15 },
@@ -1818,6 +1842,111 @@ function drawParticlesAndProps(scene: Phaser.Scene) {
     ctx.beginPath();
     ctx.moveTo(20, 22);
     ctx.lineTo(38, 22);
+    ctx.stroke();
+  });
+
+  // Spring Bumper Pad (Trampoline)
+  createDrawnTexture(scene, 'bumper_pad', 92, 92, (ctx) => {
+    const cx = 46;
+    const cy = 46;
+    const outerGrad = ctx.createRadialGradient(cx - 8, cy - 8, 6, cx, cy, 40);
+    outerGrad.addColorStop(0, '#FDE047');
+    outerGrad.addColorStop(0.55, '#F97316');
+    outerGrad.addColorStop(1, '#DC2626');
+    ctx.fillStyle = outerGrad;
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner spring ring
+    ctx.fillStyle = '#FEF08A';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Upward bounce chevron icon
+    ctx.strokeStyle = '#9A3412';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, cy + 5);
+    ctx.lineTo(cx, cy - 7);
+    ctx.lineTo(cx + 11, cy + 5);
+    ctx.stroke();
+  });
+
+  // Wind Fan Unit
+  createDrawnTexture(scene, 'fan_unit', 84, 84, (ctx) => {
+    const cx = 42;
+    const cy = 42;
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4 cyan turbine blades
+    ctx.fillStyle = '#38BDF8';
+    ctx.strokeStyle = '#BAE6FD';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((Math.PI / 2) * i);
+      ctx.beginPath();
+      ctx.ellipse(14, 0, 12, 6, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Cosmic Teleport Portal Ring
+  createDrawnTexture(scene, 'portal_ring', 96, 96, (ctx) => {
+    const cx = 48;
+    const cy = 48;
+    const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 44);
+    glow.addColorStop(0, '#F0ABFC');
+    glow.addColorStop(0.5, '#7E22CE');
+    glow.addColorStop(0.85, '#22D3EE');
+    glow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 44, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ECFEFF';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 31, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FDE047';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
     ctx.stroke();
   });
 }

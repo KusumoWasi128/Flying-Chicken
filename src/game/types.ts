@@ -26,7 +26,23 @@ export type EnemyType =
   | 'void_ngefet_pig'
   | 'emperor_overlord_pig';
 
-export type MaterialType = 'wood' | 'glass' | 'stone' | 'metal' | 'tnt' | 'energy';
+export type MaterialType = 'wood' | 'glass' | 'stone' | 'metal' | 'tnt' | 'energy' | 'ice';
+
+export type ArenaElementType = 'bumper' | 'fan' | 'portal';
+
+export interface ArenaElementDefinition {
+  type: ArenaElementType;
+  x: number; // Relative to fortress origin
+  y: number; // Height above ground
+  w?: number;
+  h?: number;
+  radius?: number;
+  dirX?: number;
+  dirY?: number;
+  strength?: number;
+  pairId?: string;
+  color?: string;
+}
 
 export type BlockShape = 'rect' | 'triangle' | 'circle';
 
@@ -41,6 +57,143 @@ export type WorldTheme =
   | 'pig_transform'
   | 'cyber_mecha'
   | 'cosmic_citadel';
+
+export type MusicTheme = 'classic' | 'tense' | 'cyber' | 'cosmic';
+
+export function getMusicThemeForWorld(theme: WorldTheme): MusicTheme {
+  if (theme === 'cyber_mecha') return 'cyber';
+  if (theme === 'cosmic_citadel') return 'cosmic';
+  if (
+    theme === 'boar_territory' ||
+    theme === 'iron_fortress' ||
+    theme === 'boss_arena' ||
+    theme === 'pig_transform'
+  ) {
+    return 'tense';
+  }
+  return 'classic';
+}
+
+export type PowerUpId = 'full_aim' | 'arena_quake' | 'extra_chicken';
+
+export interface PowerUpInfo {
+  id: PowerUpId;
+  name: string;
+  shortName: string;
+  description: string;
+  cost: number;
+  color: string;
+}
+
+export const POWERUP_CATALOG: Record<PowerUpId, PowerUpInfo> = {
+  full_aim: {
+    id: 'full_aim',
+    name: 'Garis Bidik Penuh',
+    shortName: 'Bidik Penuh',
+    description: 'Menampilkan garis lintasan penuh hingga menembus benteng selama 1 level untuk bidikan super akurat.',
+    cost: 25,
+    color: '#0EA5E9',
+  },
+  arena_quake: {
+    id: 'arena_quake',
+    name: 'Gempa Arena',
+    shortName: 'Gempa',
+    description: 'Mengguncang seluruh arena secara dahsyat, merusak seluruh blok dan menggoyahkan babi di benteng!',
+    cost: 40,
+    color: '#F59E0B',
+  },
+  extra_chicken: {
+    id: 'extra_chicken',
+    name: 'Ayam Cadangan Ekstra',
+    shortName: '+1 Ayam',
+    description: 'Menambahkan 1 ayam tempur ekstra ke antrean ketapel saat level berjalan untuk membalikkan keadaan.',
+    cost: 35,
+    color: '#10B981',
+  },
+};
+
+export type AchievementId =
+  | 'first_win'
+  | 'triple_tnt'
+  | 'king_slayer_2'
+  | 'weak_spot_hunter'
+  | 'ice_breaker'
+  | 'portal_trick'
+  | 'star_collector_30'
+  | 'emperor_down';
+
+export interface AchievementInfo {
+  id: AchievementId;
+  title: string;
+  description: string;
+  rewardFeathers: number;
+  badgeColor: string;
+}
+
+export const ACHIEVEMENTS_CATALOG: AchievementInfo[] = [
+  {
+    id: 'first_win',
+    title: 'Penerbangan Pertama',
+    description: 'Selesaikan 1 level pertama kali.',
+    rewardFeathers: 20,
+    badgeColor: '#10B981',
+  },
+  {
+    id: 'triple_tnt',
+    title: 'Ledakan Berantai',
+    description: 'Hancurkan minimal 3 peti TNT dalam 1 lemparan.',
+    rewardFeathers: 35,
+    badgeColor: '#EF4444',
+  },
+  {
+    id: 'king_slayer_2',
+    title: 'Pembunuh Raja Kilat',
+    description: 'Menangkan level Bos (15, 20, 25, atau 30) dalam maksimal 2 lemparan.',
+    rewardFeathers: 60,
+    badgeColor: '#F59E0B',
+  },
+  {
+    id: 'weak_spot_hunter',
+    title: 'Penembak Jitu Bos',
+    description: 'Hantam Titik Lemah Bos sebanyak 3 kali.',
+    rewardFeathers: 35,
+    badgeColor: '#EAB308',
+  },
+  {
+    id: 'ice_breaker',
+    title: 'Pemecah Es',
+    description: 'Hancurkan total 15 balok es licin.',
+    rewardFeathers: 25,
+    badgeColor: '#38BDF8',
+  },
+  {
+    id: 'portal_trick',
+    title: 'Pelintas Dimensi',
+    description: 'Masuki Portal Teleport lalu kalahkan musuh di lemparan yang sama.',
+    rewardFeathers: 35,
+    badgeColor: '#A855F7',
+  },
+  {
+    id: 'star_collector_30',
+    title: 'Kolektor 30 Bintang',
+    description: 'Kumpulkan total 30 bintang dari seluruh level.',
+    rewardFeathers: 45,
+    badgeColor: '#FBBF24',
+  },
+  {
+    id: 'emperor_down',
+    title: 'Penakluk Galaksi',
+    description: 'Kalahkan Dark Emperor Overlord PIG di Level 30.',
+    rewardFeathers: 100,
+    badgeColor: '#EC4899',
+  },
+];
+
+export interface AchievementStats {
+  iceDestroyed: number;
+  weakSpotHits: number;
+  portalWins: number;
+}
 
 export interface BlockDefinition {
   x: number; // Relative to fortress origin (x = 920)
@@ -69,6 +222,7 @@ export interface LevelDefinition {
   chickens: ChickenType[];
   blocks: BlockDefinition[];
   enemies: EnemyDefinition[];
+  elements?: ArenaElementDefinition[];
   starThresholds: [number, number, number]; // 1-star, 2-star, 3-star scores
 }
 
@@ -86,6 +240,10 @@ export interface SaveData {
   highScoresByLevel: Record<number, number>;
   totalScore: number;
   unlockedChickens: ChickenType[];
+  goldenFeathers: number;
+  powerUpInventory: Record<PowerUpId, number>;
+  unlockedAchievements: AchievementId[];
+  achievementStats: AchievementStats;
   settings: GameSettings;
 }
 
@@ -225,6 +383,15 @@ export interface HudSnapshot {
   bossHp: number | null;
   bossMaxHp: number | null;
   bossName?: string | null;
+  bossShieldHp?: number | null;
+  bossShieldMaxHp?: number | null;
+  bossMechanicHint?: string | null;
+  canSwapChicken?: boolean;
+  goldenFeathers: number;
+  powerUpInventory: Record<PowerUpId, number>;
+  activePowerUps: PowerUpId[];
+  canUsePowerUps: boolean;
+  cameraZoom: number;
   kingRockyPowerScale?: number;
   tutorialHint?: string;
   cameraMode: 'auto' | 'overview';
@@ -242,4 +409,6 @@ export interface LevelResult {
   unusedChickenBonus: number;
   isNewBest: boolean;
   newlyUnlockedChicken?: ChickenType;
+  earnedFeathers: number;
+  newlyUnlockedAchievements: AchievementId[];
 }

@@ -4,12 +4,15 @@ import {
   BookOpen,
   CheckCircle2,
   Download,
+  Feather,
   Grid3X3,
   Lock,
   Play,
   RefreshCw,
   Settings,
+  ShoppingBag,
   Star,
+  Trophy,
   WifiOff,
 } from 'lucide-react';
 import { ChickenPortrait, FlyingChickenLogo } from './components/ChickenBadgeSvg';
@@ -21,13 +24,14 @@ import {
   PauseModal,
   ResultModal,
   SettingsModal,
+  ShopAndMissionsModal,
 } from './components/Modals';
 import { PhaserGameView, type PhaserGameHandle } from './components/PhaserGameView';
 import { soundEngine } from './game/audio/SoundEngine';
 import { LEVELS } from './game/levels/levelsData';
 import { useOfflineStatus, usePWAInstall } from './game/systems/OfflineManager';
 import { saveManager } from './game/systems/SaveManager';
-import type { GameSettings, HudSnapshot, LevelResult, SaveData } from './game/types';
+import type { GameSettings, HudSnapshot, LevelResult, PowerUpId, SaveData } from './game/types';
 
 type Screen = 'TITLE_MENU' | 'LEVEL_SELECT' | 'PLAYING';
 
@@ -46,6 +50,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [shopTab, setShopTab] = useState<'shop' | 'missions' | null>(null);
 
   const gameRef = useRef<PhaserGameHandle | null>(null);
 
@@ -59,6 +64,13 @@ export default function App() {
       soundEngine.setSettings(loaded.settings.musicEnabled, loaded.settings.sfxEnabled);
     });
   }, []);
+
+  // Keep menu music classic when outside a themed level
+  useEffect(() => {
+    if (screen !== 'PLAYING') {
+      soundEngine.setMusicTheme('classic');
+    }
+  }, [screen]);
 
   const unlockAudioAndStartMusic = useCallback(() => {
     soundEngine.unlock();
@@ -112,6 +124,14 @@ export default function App() {
   const handleResetProgress = useCallback(async () => {
     const fresh = await saveManager.resetProgress();
     setSaveData(fresh);
+  }, []);
+
+  const handleBuyPowerUp = useCallback(async (id: PowerUpId) => {
+    const res = await saveManager.buyPowerUp(id);
+    if (res.ok) {
+      soundEngine.playPowerUp();
+      setSaveData(res.save);
+    }
   }, []);
 
   const handleInstallClick = async () => {
@@ -225,12 +245,15 @@ export default function App() {
             <div className="flex flex-col items-start max-w-lg">
               <FlyingChickenLogo className="w-64 sm:w-88 md:w-[410px] drop-shadow-xl" />
 
-              <div className="mt-2 flex items-center gap-3 text-xs sm:text-sm font-bold text-white drop-shadow-[0_2px_2px_rgba(15,23,42,0.9)]">
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs sm:text-sm font-bold text-white drop-shadow-[0_2px_2px_rgba(15,23,42,0.9)]">
                 <span>{LEVELS.length} Level</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{totalStarsEarned}/{LEVELS.length * 3} Bintang</span>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums">Skor {saveData.totalScore.toLocaleString('id-ID')}</span>
+                <span className="inline-flex items-center gap-1 text-amber-300 tabular-nums">
+                  <Feather className="h-4 w-4" />
+                  {saveData.goldenFeathers.toLocaleString('id-ID')} Bulu Emas
+                </span>
               </div>
 
               {/* Primary CTAs (>=48px) */}
@@ -255,6 +278,19 @@ export default function App() {
                 >
                   <Grid3X3 className="h-5 w-5" />
                   <span>Pilih Level</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudioAndStartMusic();
+                    soundEngine.playClick();
+                    setShopTab('shop');
+                  }}
+                  className="flex min-h-14 items-center gap-2 rounded-2xl border-3 border-slate-900 bg-amber-100 px-5 py-3 font-display text-base font-black text-slate-900 shadow-lg transition-transform hover:bg-amber-200 active:scale-95"
+                >
+                  <ShoppingBag className="h-5 w-5 text-amber-700" />
+                  <span>Toko & Misi</span>
                 </button>
               </div>
             </div>
@@ -307,15 +343,42 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-4 rounded-2xl border-2 border-slate-900 bg-white/95 px-4 py-2 text-sm font-black text-slate-900 shadow-md">
-              <span className="flex items-center gap-1.5 tabular-nums">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-600" />
-                {totalStarsEarned}/{LEVELS.length * 3}
-              </span>
-              <span className="text-slate-300">|</span>
-              <span className="tabular-nums text-amber-700">
-                Skor: {saveData.totalScore.toLocaleString('id-ID')}
-              </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShopTab('shop');
+                }}
+                className="flex min-h-11 items-center gap-1.5 rounded-2xl border-2 border-slate-900 bg-amber-300 px-3.5 py-2 text-xs sm:text-sm font-black text-slate-950 shadow-md hover:bg-amber-200 active:scale-95"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                <span>Toko</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShopTab('missions');
+                }}
+                className="flex min-h-11 items-center gap-1.5 rounded-2xl border-2 border-slate-900 bg-emerald-400 px-3.5 py-2 text-xs sm:text-sm font-black text-slate-950 shadow-md hover:bg-emerald-300 active:scale-95"
+              >
+                <Trophy className="h-4 w-4" />
+                <span>Misi</span>
+              </button>
+
+              <div className="flex items-center gap-3 rounded-2xl border-2 border-slate-900 bg-white/95 px-3.5 py-2 text-xs sm:text-sm font-black text-slate-900 shadow-md">
+                <span className="flex items-center gap-1 tabular-nums">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-600" />
+                  {totalStarsEarned}/{LEVELS.length * 3}
+                </span>
+                <span className="text-slate-300">|</span>
+                <span className="flex items-center gap-1 tabular-nums text-amber-700">
+                  <Feather className="h-4 w-4" />
+                  {saveData.goldenFeathers.toLocaleString('id-ID')}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -399,8 +462,12 @@ export default function App() {
             ref={gameRef}
             levelId={activeLevelId}
             runKey={runKey}
-            onHudUpdate={setHud}
+            onHudUpdate={(nextHud) => {
+              setHud(nextHud);
+              setSaveData(saveManager.get());
+            }}
             onLevelComplete={handleLevelComplete}
+            onAchievementUnlock={() => setSaveData(saveManager.get())}
           />
 
           <GameHud
@@ -413,6 +480,12 @@ export default function App() {
             }}
             onTriggerAbility={() => {
               gameRef.current?.triggerAbility();
+            }}
+            onSelectChicken={(queueIndex) => {
+              gameRef.current?.selectChicken(queueIndex);
+            }}
+            onActivatePowerUp={(id) => {
+              gameRef.current?.activatePowerUp(id);
             }}
           />
 
@@ -485,6 +558,18 @@ export default function App() {
           onClose={() => {
             soundEngine.playClick();
             setShowInstallGuide(false);
+          }}
+        />
+      )}
+
+      {shopTab && (
+        <ShopAndMissionsModal
+          saveData={saveData}
+          initialTab={shopTab}
+          onBuyPowerUp={handleBuyPowerUp}
+          onClose={() => {
+            soundEngine.playClick();
+            setShopTab(null);
           }}
         />
       )}

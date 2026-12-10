@@ -1,26 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Award,
   CheckCircle2,
+  Crosshair,
+  Feather,
+  Flame,
   Home,
+  Lock,
   Play,
+  PlusCircle,
   RefreshCw,
   RotateCcw,
   Share,
+  ShoppingBag,
   Sliders,
   Sparkles,
   Star,
   Trash2,
+  Trophy,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import {
+  ACHIEVEMENTS_CATALOG,
   CHICKEN_CATALOG,
+  POWERUP_CATALOG,
   type ChickenType,
   type GameSettings,
   type LevelResult,
   type OfflineStatus,
+  type PowerUpId,
+  type SaveData,
 } from '../game/types';
 import { ChickenPortrait } from './ChickenBadgeSvg';
 
@@ -211,6 +223,43 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Earned Golden Feathers & Unlock notifications */}
+        {result.won && result.earnedFeathers > 0 && (
+          <div className="mt-3 flex items-center justify-between rounded-2xl border-2 border-amber-500 bg-amber-100/90 px-3.5 py-2 text-xs font-extrabold text-amber-900">
+            <span className="flex items-center gap-1.5">
+              <Feather className="h-4 w-4 text-amber-600" />
+              Hadiah Bulu Emas
+            </span>
+            <span className="font-display text-base font-black text-amber-700 tabular-nums">
+              +{result.earnedFeathers}
+            </span>
+          </div>
+        )}
+
+        {result.newlyUnlockedAchievements && result.newlyUnlockedAchievements.length > 0 && (
+          <div className="mt-2.5 flex flex-col gap-1.5 rounded-2xl border-2 border-emerald-600 bg-emerald-50 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
+              <Trophy className="h-4 w-4 text-emerald-600" />
+              <span>Misi Prestasi Baru Terbuka!</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {result.newlyUnlockedAchievements.map((aid) => {
+                const info = ACHIEVEMENTS_CATALOG.find((a) => a.id === aid);
+                if (!info) return null;
+                return (
+                  <span
+                    key={aid}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white"
+                  >
+                    <Award className="h-3 w-3" />
+                    {info.title} (+{info.rewardFeathers})
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Unlock notification */}
         {unlockedInfo && (
@@ -562,3 +611,198 @@ export const InstallGuideModal: React.FC<InstallGuideModalProps> = ({ isIOS, onC
     </div>
   </div>
 );
+
+interface ShopAndMissionsModalProps {
+  saveData: SaveData;
+  initialTab?: 'shop' | 'missions';
+  onBuyPowerUp: (id: PowerUpId) => void;
+  onClose: () => void;
+}
+
+export const ShopAndMissionsModal: React.FC<ShopAndMissionsModalProps> = ({
+  saveData,
+  initialTab = 'shop',
+  onBuyPowerUp,
+  onClose,
+}) => {
+  const [tab, setTab] = useState<'shop' | 'missions'>(initialTab);
+  const totalStars = Object.values(saveData.starsByLevel).reduce((sum, s) => sum + s, 0);
+
+  const renderPowerUpIcon = (id: PowerUpId) => {
+    if (id === 'full_aim') return <Crosshair className="h-7 w-7 text-sky-600" />;
+    if (id === 'arena_quake') return <Flame className="h-7 w-7 text-amber-600" />;
+    return <PlusCircle className="h-7 w-7 text-emerald-600" />;
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-4">
+      <div className="w-full max-w-2xl rounded-3xl border-4 border-slate-900 bg-amber-50 p-5 sm:p-6 text-slate-900 shadow-2xl max-h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="font-display text-2xl font-black">Toko & Misi</h2>
+            <div className="flex items-center gap-1.5 rounded-xl border-2 border-amber-500 bg-amber-200/80 px-3 py-1 text-sm font-black text-amber-950 tabular-nums">
+              <Feather className="h-4 w-4 text-amber-700" />
+              <span>{saveData.goldenFeathers.toLocaleString('id-ID')} Bulu Emas</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup toko dan misi"
+            className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-slate-900 bg-white hover:bg-slate-100 active:scale-95"
+          >
+            <X className="h-6 w-6" />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setTab('shop')}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 font-display text-sm sm:text-base font-black transition-colors ${
+              tab === 'shop'
+                ? 'border-slate-900 bg-amber-400 text-slate-950 shadow-sm'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>Toko Power-Up</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('missions')}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-2xl border-2 font-display text-sm sm:text-base font-black transition-colors ${
+              tab === 'missions'
+                ? 'border-slate-900 bg-emerald-500 text-white shadow-sm'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Trophy className="h-4 w-4" />
+            <span>
+              Misi Prestasi ({saveData.unlockedAchievements.length}/{ACHIEVEMENTS_CATALOG.length})
+            </span>
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="mt-4 flex-1 overflow-y-auto pr-1">
+          {tab === 'shop' ? (
+            <div className="flex flex-col gap-3">
+              <div className="rounded-2xl border-2 border-amber-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700">
+                Dapatkan Bulu Emas dari Bintang Level (+15/bintang baru) dan Misi Prestasi. Aktifkan Power-Up langsung saat membidik di dalam level!
+              </div>
+
+              {(Object.keys(POWERUP_CATALOG) as PowerUpId[]).map((pid) => {
+                const item = POWERUP_CATALOG[pid];
+                const owned = saveData.powerUpInventory[pid] ?? 0;
+                const affordable = saveData.goldenFeathers >= item.cost;
+
+                return (
+                  <div
+                    key={pid}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-white p-3.5 shadow-sm"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border-2 border-slate-200 bg-slate-50">
+                        {renderPowerUpIcon(pid)}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-base font-black text-slate-900">
+                            {item.name}
+                          </span>
+                          <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-extrabold text-slate-700 tabular-nums">
+                            Dimiliki: {owned}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-600">{item.description}</p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!affordable}
+                      onClick={() => onBuyPowerUp(pid)}
+                      className={`flex min-h-12 shrink-0 items-center justify-center gap-1.5 rounded-2xl border-2 px-4 py-2 font-display text-sm font-black transition-transform ${
+                        affordable
+                          ? 'border-slate-900 bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95'
+                          : 'border-slate-300 bg-slate-200 text-slate-400 cursor-not-allowed'
+                      }`}
+                    >
+                      <Feather className="h-4 w-4" />
+                      <span>Beli · {item.cost}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {ACHIEVEMENTS_CATALOG.map((ach) => {
+                const unlocked = saveData.unlockedAchievements.includes(ach.id);
+                let progressLabel: string | null = null;
+                if (!unlocked) {
+                  if (ach.id === 'ice_breaker') {
+                    progressLabel = `${Math.min(15, saveData.achievementStats.iceDestroyed)}/15 Es`;
+                  } else if (ach.id === 'weak_spot_hunter') {
+                    progressLabel = `${Math.min(3, saveData.achievementStats.weakSpotHits)}/3 Kena`;
+                  } else if (ach.id === 'star_collector_30') {
+                    progressLabel = `${Math.min(30, totalStars)}/30 Bintang`;
+                  }
+                }
+
+                return (
+                  <div
+                    key={ach.id}
+                    className={`flex items-start gap-3 rounded-2xl border-2 p-3 transition-colors ${
+                      unlocked
+                        ? 'border-emerald-500 bg-emerald-50/90'
+                        : 'border-slate-300 bg-white'
+                    }`}
+                  >
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 ${
+                        unlocked
+                          ? 'border-emerald-700 bg-emerald-500 text-white'
+                          : 'border-slate-300 bg-slate-100 text-slate-400'
+                      }`}
+                    >
+                      {unlocked ? <Award className="h-6 w-6" /> : <Lock className="h-5 w-5" />}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-display text-sm font-black text-slate-900 truncate">
+                          {ach.title}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                            unlocked
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          +{ach.rewardFeathers}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-600">{ach.description}</p>
+                      {progressLabel && (
+                        <div className="mt-1 text-[11px] font-bold text-sky-700 tabular-nums">
+                          Progres: {progressLabel}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+

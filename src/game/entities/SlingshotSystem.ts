@@ -23,6 +23,7 @@ export class SlingshotSystem {
   private onLaunchCb: ((vx: number, vy: number) => void) | null = null;
   private onPullStartCb: (() => void) | null = null;
   private lastStretchSound = 0;
+  private fullAim = false;
 
   constructor(scene: Phaser.Scene, cfg: SlingshotConfig) {
     this.scene = scene;
@@ -44,7 +45,11 @@ export class SlingshotSystem {
 
   public setShowTrajectory(show: boolean) {
     this.cfg.showTrajectory = show;
-    if (!show) this.trajectoryG.clear();
+    if (!show && !this.fullAim) this.trajectoryG.clear();
+  }
+
+  public setFullAim(enabled: boolean) {
+    this.fullAim = enabled;
   }
 
   public attachChicken(
@@ -142,7 +147,7 @@ export class SlingshotSystem {
 
     this.drawBands(this.pullX, this.pullY, true);
 
-    if (this.cfg.showTrajectory && dist > 22) {
+    if ((this.cfg.showTrajectory || this.fullAim) && dist > 22) {
       const vx = (this.cfg.anchorX - this.pullX) * this.cfg.launchPower;
       const vy = (this.cfg.anchorY - this.pullY) * this.cfg.launchPower;
       this.drawTrajectory(this.pullX, this.pullY, vx, vy);
@@ -198,20 +203,31 @@ export class SlingshotSystem {
     let curVx = vx;
     let curVy = vy;
     const airDamping = 1 - 0.004;
+    const maxSteps = this.fullAim ? 140 : 48;
 
-    for (let step = 1; step <= 48; step++) {
+    for (let step = 1; step <= maxSteps; step++) {
       curVy += this.cfg.gravityPerTick;
       curVx *= airDamping;
       curVy *= airDamping;
       x += curVx;
       y += curVy;
 
-      if (y > 720) break;
+      if (y > 670) {
+        if (this.fullAim) {
+          this.trajectoryG.lineStyle(3, 0xfacc15, 0.9);
+          this.trajectoryG.strokeCircle(x, 666, 13);
+        }
+        break;
+      }
       if (step % 3 === 0) {
-        const alpha = Math.max(0.2, 0.94 - step / 55);
-        const radius = Math.max(3.5, 7 - step * 0.06);
-        this.trajectoryG.fillStyle(0xffffff, alpha);
-        this.trajectoryG.lineStyle(2, 0x0f172a, alpha * 0.75);
+        const alpha = this.fullAim
+          ? Math.max(0.32, 0.96 - step / 160)
+          : Math.max(0.2, 0.94 - step / 55);
+        const radius = this.fullAim
+          ? Math.max(4, 7.2 - step * 0.022)
+          : Math.max(3.5, 7 - step * 0.06);
+        this.trajectoryG.fillStyle(this.fullAim ? 0xfef08a : 0xffffff, alpha);
+        this.trajectoryG.lineStyle(2, this.fullAim ? 0xb45309 : 0x0f172a, alpha * 0.8);
         this.trajectoryG.fillCircle(x, y, radius);
         this.trajectoryG.strokeCircle(x, y, radius);
       }

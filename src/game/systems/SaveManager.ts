@@ -1,4 +1,13 @@
-import type { ChickenType, GameSettings, SaveData } from '../types';
+import {
+  ACHIEVEMENTS_CATALOG,
+  POWERUP_CATALOG,
+  type AchievementId,
+  type AchievementStats,
+  type ChickenType,
+  type GameSettings,
+  type PowerUpId,
+  type SaveData,
+} from '../types';
 
 const STORAGE_KEY = 'flying_chicken_save_v1';
 const DB_NAME = 'flying_chicken_db';
@@ -12,6 +21,18 @@ const DEFAULT_SAVE: SaveData = {
   highScoresByLevel: {},
   totalScore: 0,
   unlockedChickens: ['rocky', 'speedy', 'bomber', 'heavy'],
+  goldenFeathers: 45,
+  powerUpInventory: {
+    full_aim: 1,
+    arena_quake: 1,
+    extra_chicken: 1,
+  },
+  unlockedAchievements: [],
+  achievementStats: {
+    iceDestroyed: 0,
+    weakSpotHits: 0,
+    portalWins: 0,
+  },
   settings: {
     musicEnabled: true,
     sfxEnabled: true,
@@ -58,16 +79,43 @@ function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
   if (unlockedLevel >= 26 || completedLevels.includes(25)) unlockedChickensSet.add('phoenix');
   const unlockedChickens = Array.from(unlockedChickensSet);
 
+  const starsByLevel = raw.starsByLevel ?? {};
   const highScoresByLevel = raw.highScoresByLevel ?? {};
   const totalScore = Object.values(highScoresByLevel).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const totalStars = Object.values(starsByLevel).reduce((sum, v) => sum + (Number(v) || 0), 0);
+
+  const goldenFeathers =
+    typeof raw.goldenFeathers === 'number' && !Number.isNaN(raw.goldenFeathers)
+      ? Math.max(0, Math.floor(raw.goldenFeathers))
+      : 45 + totalStars * 15;
+
+  const powerUpInventory: Record<PowerUpId, number> = {
+    full_aim: Math.max(0, Math.floor(raw.powerUpInventory?.full_aim ?? 1)),
+    arena_quake: Math.max(0, Math.floor(raw.powerUpInventory?.arena_quake ?? 1)),
+    extra_chicken: Math.max(0, Math.floor(raw.powerUpInventory?.extra_chicken ?? 1)),
+  };
+
+  const unlockedAchievements = Array.isArray(raw.unlockedAchievements)
+    ? Array.from(new Set(raw.unlockedAchievements))
+    : [];
+
+  const achievementStats: AchievementStats = {
+    iceDestroyed: Math.max(0, Number(raw.achievementStats?.iceDestroyed) || 0),
+    weakSpotHits: Math.max(0, Number(raw.achievementStats?.weakSpotHits) || 0),
+    portalWins: Math.max(0, Number(raw.achievementStats?.portalWins) || 0),
+  };
 
   return {
     unlockedLevel,
     completedLevels,
-    starsByLevel: raw.starsByLevel ?? {},
+    starsByLevel,
     highScoresByLevel,
     totalScore,
     unlockedChickens,
+    goldenFeathers,
+    powerUpInventory,
+    unlockedAchievements,
+    achievementStats,
     settings: {
       musicEnabled: raw.settings?.musicEnabled ?? true,
       sfxEnabled: raw.settings?.sfxEnabled ?? true,
@@ -93,7 +141,6 @@ class SaveManagerClass {
   }
 
   public async init(): Promise<SaveData> {
-    // Prefer IndexedDB if newer or localStorage empty
     const db = await openIDB();
     if (db) {
       try {
@@ -104,7 +151,12 @@ class SaveManagerClass {
           req.onsuccess = () => resolve(req.result ? normalizeSave(req.result) : null);
           req.onerror = () => resolve(null);
         });
-        if (idbData && (idbData.totalScore > this.cache.totalScore || idbData.unlockedLevel > this.cache.unlockedLevel)) {
+        if (
+          idbData &&
+          (idbData.totalScore > this.cache.totalScore ||
+            idbData.unlockedLevel > this.cache.unlockedLevel ||
+            idbData.unlockedAchievements.length > this.cache.unlockedAchievements.length)
+        ) {
           this.cache = idbData;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(this.cache));
         } else {
@@ -155,11 +207,20 @@ class SaveManagerClass {
     levelId: number,
     score: number,
     stars: number
-  ): Promise<{ save: SaveData; isNewBest: boolean; newlyUnlockedChicken?: ChickenType }> {
+  ): Promise<{
+    save: SaveData;
+    isNewBest: boolean;
+    newlyUnlockedChicken?: ChickenType;
+    earnedFeathers: number;
+  }> {
     const prev = this.cache;
     const prevBest = prev.highScoresByLevel[levelId] ?? 0;
     const prevStars = prev.starsByLevel[levelId] ?? 0;
     const isNewBest = score > prevBest;
+
+    const bestStars = Math.max(prevStars, stars);
+    const newStarsGained = Math.max(0, bestStars - prevStars);
+    const earnedFeathers = newStarsGained * 15 + 5;
 
     const highScoresByLevel = {
       ...prev.highScoresByLevel,
@@ -167,7 +228,7 @@ class SaveManagerClass {
     };
     const starsByLevel = {
       ...prev.starsByLevel,
-      [levelId]: Math.max(prevStars, stars),
+      [levelId]: bestStars,
     };
     const completedLevels = Array.from(new Set([...prev.completedLevels, levelId])).sort((a, b) => a - b);
     const unlockedLevel = Math.min(30, Math.max(prev.unlockedLevel, levelId + 1));
@@ -204,11 +265,91 @@ class SaveManagerClass {
       starsByLevel,
       highScoresByLevel,
       totalScore,
+      goldenFeathers: prev.goldenFeathers + earnedFeathers,
       unlockedChickens: Array.from(unlockedChickens),
     };
 
     await this.save(updated);
-    return { save: this.cache, isNewBest, newlyUnlockedChicken };
+    return { save: this.cache, isNewBest, newlyUnlockedChicken, earnedFeathers };
+  }
+
+  public async buyPowerUp(id: PowerUpId): Promise<{ ok: boolean; save: SaveData }> {
+    const info = POWERUP_CATALOG[id];
+    const prev = this.cache;
+    if (prev.goldenFeathers < info.cost) {
+      return { ok: false, save: prev };
+    }
+    const updated: SaveData = {
+      ...prev,
+      goldenFeathers: prev.goldenFeathers - info.cost,
+      powerUpInventory: {
+        ...prev.powerUpInventory,
+        [id]: (prev.powerUpInventory[id] ?? 0) + 1,
+      },
+    };
+    await this.save(updated);
+    return { ok: true, save: this.cache };
+  }
+
+  public async consumePowerUp(id: PowerUpId): Promise<boolean> {
+    const prev = this.cache;
+    const count = prev.powerUpInventory[id] ?? 0;
+    if (count <= 0) return false;
+    const updated: SaveData = {
+      ...prev,
+      powerUpInventory: {
+        ...prev.powerUpInventory,
+        [id]: count - 1,
+      },
+    };
+    await this.save(updated);
+    return true;
+  }
+
+  public async incrementAchievementStat(
+    stat: keyof AchievementStats,
+    delta = 1
+  ): Promise<SaveData> {
+    const prev = this.cache;
+    const updated: SaveData = {
+      ...prev,
+      achievementStats: {
+        ...prev.achievementStats,
+        [stat]: (prev.achievementStats[stat] ?? 0) + delta,
+      },
+    };
+    await this.save(updated);
+    return this.cache;
+  }
+
+  public async unlockAchievements(
+    candidateIds: AchievementId[]
+  ): Promise<{ newlyUnlocked: AchievementId[]; rewardFeathers: number; save: SaveData }> {
+    const prev = this.cache;
+    const unlocked = new Set<AchievementId>(prev.unlockedAchievements);
+    const newlyUnlocked: AchievementId[] = [];
+    let rewardFeathers = 0;
+
+    for (const id of candidateIds) {
+      if (!unlocked.has(id)) {
+        unlocked.add(id);
+        newlyUnlocked.push(id);
+        const info = ACHIEVEMENTS_CATALOG.find((a) => a.id === id);
+        if (info) rewardFeathers += info.rewardFeathers;
+      }
+    }
+
+    if (newlyUnlocked.length === 0) {
+      return { newlyUnlocked: [], rewardFeathers: 0, save: prev };
+    }
+
+    const updated: SaveData = {
+      ...prev,
+      goldenFeathers: prev.goldenFeathers + rewardFeathers,
+      unlockedAchievements: Array.from(unlocked),
+    };
+    await this.save(updated);
+    return { newlyUnlocked, rewardFeathers, save: this.cache };
   }
 
   public async updateSettings(patch: Partial<GameSettings>): Promise<SaveData> {
