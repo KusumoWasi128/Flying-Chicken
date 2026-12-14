@@ -186,6 +186,7 @@ export class GameScene extends Phaser.Scene {
   private camTargetX = FORTRESS_ORIGIN_X;
   private camTargetY = ARENA_CENTER_Y;
   private activePointers = new Map<number, { x: number; y: number }>();
+  private dragPointerId: number | null = null;
   private pinchStartDist = 0;
   private pinchStartZoom = 1;
   private cameraManualInspect = false;
@@ -197,6 +198,7 @@ export class GameScene extends Phaser.Scene {
   private tntDestroyedThisShot = 0;
   private warpedThisShot = false;
   private liveUnlockedAchievements: AchievementId[] = [];
+  private showTutorialHint = true;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -245,6 +247,7 @@ export class GameScene extends Phaser.Scene {
     this.bossRocksThrown = 0;
     this.settleGraceUntil = this.time.now + 900;
     this.activePointers.clear();
+    this.dragPointerId = null;
     this.pinchStartDist = 0;
     this.cameraManualInspect = false;
     this.activePowerUps.clear();
@@ -252,6 +255,7 @@ export class GameScene extends Phaser.Scene {
     this.tntDestroyedThisShot = 0;
     this.warpedThisShot = false;
     this.liveUnlockedAchievements = [];
+    this.showTutorialHint = Boolean(this.level.tutorialHint);
 
     // Switch dynamic background music per world theme
     soundEngine.setMusicTheme(getMusicThemeForWorld(this.level.theme));
@@ -279,8 +283,9 @@ export class GameScene extends Phaser.Scene {
     this.slingshot = new SlingshotSystem(this, {
       anchorX: SLINGSHOT_X,
       anchorY: SLINGSHOT_Y,
-      maxPull: 128,
-      launchPower: 0.215,
+      maxPull: 148,
+      maxDownPull: 114,
+      launchPower: 0.186,
       gravityPerTick: GRAVITY_PER_TICK * gravScale,
       showTrajectory: settings.trajectoryPreview,
     });
@@ -322,6 +327,15 @@ export class GameScene extends Phaser.Scene {
         }
       }
     });
+
+    if (this.showTutorialHint) {
+      this.time.delayedCall(7000, () => {
+        if (this.showTutorialHint) {
+          this.showTutorialHint = false;
+          this.emitHud();
+        }
+      });
+    }
 
     this.emitHud();
   }
@@ -1027,11 +1041,16 @@ export class GameScene extends Phaser.Scene {
     if (this.phase === 'ended' || !this.matter.world.enabled) return;
     soundEngine.unlock();
 
+    if (this.slingshot.getIsDragging()) return;
+
     const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
 
     if (this.phase === 'aiming' && this.loadedChicken && this.activePointers.size === 0) {
       const grabbed = this.slingshot.handlePointerDown(worldPt.x, worldPt.y);
-      if (grabbed) return;
+      if (grabbed) {
+        this.dragPointerId = pointer.id;
+        return;
+      }
 
       // Allow tapping waiting chickens behind the slingshot to swap order
       for (let i = 0; i < this.queueSprites.length; i++) {
@@ -1060,6 +1079,7 @@ export class GameScene extends Phaser.Scene {
 
   private onPointerMove(pointer: Phaser.Input.Pointer) {
     if (this.slingshot.getIsDragging()) {
+      if (this.dragPointerId !== null && pointer.id !== this.dragPointerId) return;
       const worldPt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
       this.slingshot.handlePointerMove(worldPt.x, worldPt.y);
       return;
@@ -1102,6 +1122,8 @@ export class GameScene extends Phaser.Scene {
     this.pinchStartDist = 0;
 
     if (this.slingshot.getIsDragging()) {
+      if (this.dragPointerId !== null && pointer.id !== this.dragPointerId) return;
+      this.dragPointerId = null;
       const launched = this.slingshot.handlePointerUp();
       if (!launched && this.loadedChicken) {
         this.loadedChicken.sprite.setTexture(`chicken_${this.loadedChicken.type}_idle`);
@@ -1483,6 +1505,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.phase === 'ended' || !this.matter.world.enabled) return;
+
+    this.slingshot.update(dtSec);
 
     // Spin portals & check cosmic teleportation for flying chickens
     for (const p of this.portals) {
@@ -1904,7 +1928,7 @@ export class GameScene extends Phaser.Scene {
       canUsePowerUps: this.phase === 'aiming' || this.phase === 'intro',
       cameraZoom: this.baseZoom > 0 ? Number((this.userZoom / this.baseZoom).toFixed(2)) : 1,
       kingRockyPowerScale: this.getKingRockyScale(),
-      tutorialHint: this.level.tutorialHint,
+      tutorialHint: this.showTutorialHint ? this.level.tutorialHint : undefined,
       cameraMode: this.cameraMode,
     });
   }

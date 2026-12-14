@@ -49,10 +49,12 @@ export const GameHud: React.FC<GameHudProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between safe-area-inset">
-      {/* Top Bar */}
-      <div className="flex items-start justify-between gap-3">
-        {/* Top-left controls (>=48px touch targets) */}
-        <div className="pointer-events-auto flex items-center gap-2.5">
+      {/* Top Stack: Top Bar + Temporary 7-second Level Explanation */}
+      <div className="flex flex-col gap-1.5">
+        {/* Top Bar */}
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+        {/* Top-left controls + Chicken Selection beside Map icon */}
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onPause}
@@ -92,7 +94,51 @@ export const GameHud: React.FC<GameHudProps> = ({
             </span>
           </button>
 
-          <div className="hidden md:flex flex-col px-2 py-1 text-white drop-shadow-[0_2px_2px_rgba(15,23,42,0.85)]">
+          {/* Chicken selection / swap bar beside Map icon */}
+          <div className="flex h-12 items-center gap-1.5 rounded-xl border-2 border-slate-900 bg-slate-900/85 px-2.5 text-white shadow-md">
+            <span className="hidden sm:inline text-[11px] font-bold text-slate-200 whitespace-nowrap">
+              Ayam ({hud.remainingChickens.length}):
+            </span>
+            <div className="flex items-center gap-1">
+              {hud.remainingChickens.length === 0 ? (
+                <span className="text-xs text-slate-400">Habis</span>
+              ) : (
+                hud.remainingChickens.map((c, idx) =>
+                  idx === 0 ? (
+                    <div
+                      key={`${c}-${idx}`}
+                      className="flex items-center justify-center rounded-lg p-0.5 bg-amber-400/30 ring-2 ring-amber-300"
+                      title={`${CHICKEN_CATALOG[c].name} (Di Ketapel)`}
+                    >
+                      <ChickenPortrait type={c} size={28} />
+                    </div>
+                  ) : (
+                    <button
+                      key={`${c}-${idx}`}
+                      type="button"
+                      disabled={!hud.canSwapChicken}
+                      onClick={() => onSelectChicken(idx - 1)}
+                      aria-label={`Tukar ke ${CHICKEN_CATALOG[c].name}`}
+                      title={
+                        hud.canSwapChicken
+                          ? `Tukar ke ${CHICKEN_CATALOG[c].name}`
+                          : CHICKEN_CATALOG[c].name
+                      }
+                      className={`flex items-center justify-center rounded-lg p-0.5 transition-transform ${
+                        hud.canSwapChicken
+                          ? 'bg-white/10 ring-1 ring-white/30 hover:bg-amber-300/25 hover:ring-amber-300 hover:scale-110 active:scale-95 cursor-pointer'
+                          : 'opacity-55 cursor-default'
+                      }`}
+                    >
+                      <ChickenPortrait type={c} size={26} />
+                    </button>
+                  )
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="hidden xl:flex flex-col px-1.5 py-0.5 text-white drop-shadow-[0_2px_2px_rgba(15,23,42,0.85)]">
             <span className="text-xs font-bold uppercase tracking-wide text-amber-300">
               Level {hud.levelId}/30 · {hud.chapter}
             </span>
@@ -102,7 +148,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Center Boss Bar (Levels 15-30) */}
         {hud.bossHp !== null && hud.bossMaxHp !== null && (
-          <div className="pointer-events-none flex flex-col items-center gap-1 rounded-xl border-2 border-slate-900 bg-slate-900/85 px-4 py-1.5 text-white shadow-lg min-w-[210px] sm:min-w-[270px]">
+          <div className="pointer-events-none order-3 lg:order-2 mx-auto flex flex-col items-center gap-1 rounded-xl border-2 border-slate-900 bg-slate-900/85 px-4 py-1.5 text-white shadow-lg min-w-[210px] sm:min-w-[260px]">
             <div className="flex w-full items-center justify-between text-xs font-bold gap-3">
               <span className="text-amber-300">{hud.bossName ?? 'Boss'}</span>
               <span className="tabular-nums">
@@ -148,7 +194,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         )}
 
         {/* Top-right Score & Golden Feathers Cluster */}
-        <div className="flex flex-col items-end text-right text-white drop-shadow-[0_2px_3px_rgba(15,23,42,0.9)]">
+        <div className="order-2 lg:order-3 ml-auto flex flex-col items-end text-right text-white drop-shadow-[0_2px_3px_rgba(15,23,42,0.9)]">
           <div className="flex items-center gap-2 text-xs font-bold text-sky-100">
             <span className="inline-flex items-center gap-1 rounded-lg bg-slate-900/75 px-2 py-0.5 text-amber-300 tabular-nums">
               <Feather className="h-3.5 w-3.5" />
@@ -169,68 +215,18 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       </div>
 
-      {/* Subtle Tutorial Hint */}
-      {hud.tutorialHint && (
-        <div className="mx-auto max-w-xl rounded-xl border-2 border-slate-900/80 bg-slate-900/75 px-4 py-1.5 text-center text-xs sm:text-sm font-semibold text-amber-100 shadow-md">
-          {hud.tutorialHint}
-        </div>
-      )}
-
-      {/* Bottom Row: Remaining Chickens + Power-Ups + Special Ability Trigger */}
-      <div className="flex flex-wrap items-end justify-between gap-2.5">
-        {/* Chicken queue (interactive swap when aiming) */}
-        <div className="pointer-events-auto flex flex-col gap-0.5 rounded-xl border-2 border-slate-900/85 bg-slate-900/80 px-3 py-1.5 text-white shadow-md">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-200 whitespace-nowrap">
-              Ayam ({hud.remainingChickens.length}):
-            </span>
-            <div className="flex items-center gap-1.5">
-              {hud.remainingChickens.length === 0 ? (
-                <span className="text-xs text-slate-400">Habis</span>
-              ) : (
-                hud.remainingChickens.map((c, idx) =>
-                  idx === 0 ? (
-                    <div
-                      key={`${c}-${idx}`}
-                      className="flex items-center justify-center rounded-lg p-0.5 bg-amber-400/30 ring-2 ring-amber-300"
-                      title={`${CHICKEN_CATALOG[c].name} (Di Ketapel)`}
-                    >
-                      <ChickenPortrait type={c} size={30} />
-                    </div>
-                  ) : (
-                    <button
-                      key={`${c}-${idx}`}
-                      type="button"
-                      disabled={!hud.canSwapChicken}
-                      onClick={() => onSelectChicken(idx - 1)}
-                      aria-label={`Tukar ke ${CHICKEN_CATALOG[c].name}`}
-                      title={
-                        hud.canSwapChicken
-                          ? `Tukar ke ${CHICKEN_CATALOG[c].name}`
-                          : CHICKEN_CATALOG[c].name
-                      }
-                      className={`flex items-center justify-center rounded-lg p-0.5 transition-transform ${
-                        hud.canSwapChicken
-                          ? 'bg-white/10 ring-1 ring-white/30 hover:bg-amber-300/25 hover:ring-amber-300 hover:scale-110 active:scale-95 cursor-pointer'
-                          : 'opacity-55 cursor-default'
-                      }`}
-                    >
-                      <ChickenPortrait type={c} size={28} />
-                    </button>
-                  )
-                )
-              )}
-            </div>
+        {/* Temporary 7-second Level Explanation Popup (stays just under top bar so arena stays clear) */}
+        {hud.tutorialHint && (
+          <div className="mx-auto max-w-lg rounded-xl border border-slate-900/75 bg-slate-900/80 px-3.5 py-1 text-center text-xs font-semibold text-amber-100 shadow-md">
+            {hud.tutorialHint}
           </div>
-          {hud.canSwapChicken && hud.remainingChickens.length > 1 && (
-            <span className="text-[10px] font-semibold text-amber-200/90">
-              Ketuk tukar ayam · Cubit/geser layar untuk intip arena
-            </span>
-          )}
-        </div>
+        )}
+      </div>
 
+      {/* Bottom Row: Power-Ups + Special Ability Trigger */}
+      <div className="flex flex-wrap items-end justify-between gap-2.5">
         {/* In-Level Power-Up Quick Bar */}
-        {hud.canUsePowerUps && (
+        {hud.canUsePowerUps ? (
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border-2 border-slate-900/85 bg-slate-900/80 px-2.5 py-1.5 text-white shadow-md">
             {powerUpIds.map((pid) => {
               const info = POWERUP_CATALOG[pid];
@@ -262,11 +258,13 @@ export const GameHud: React.FC<GameHudProps> = ({
               );
             })}
           </div>
+        ) : (
+          <div />
         )}
 
         {/* Special Ability Action Button / Indicator */}
         {activeInfo && (
-          <div className="pointer-events-auto">
+          <div className="pointer-events-auto ml-auto">
             {hud.abilityAvailable ? (
               <button
                 type="button"

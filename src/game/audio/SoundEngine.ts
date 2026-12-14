@@ -13,28 +13,39 @@ class SoundEngineClass {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.masterGain = null;
+      this.musicGain = null;
+      this.sfxGain = null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.85;
-      this.masterGain.connect(this.ctx.destination);
+      try {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.85;
+        this.masterGain.connect(this.ctx.destination);
 
-      this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicEnabled ? 0.16 : 0;
-      this.musicGain.connect(this.masterGain);
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = this.musicEnabled ? 0.16 : 0;
+        this.musicGain.connect(this.masterGain);
 
-      this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.sfxEnabled ? 0.55 : 0;
-      this.sfxGain.connect(this.masterGain);
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.value = this.sfxEnabled ? 0.55 : 0;
+        this.sfxGain.connect(this.masterGain);
+      } catch {
+        this.ctx = null;
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    return this.ctx;
+    return this.ctx.state === 'closed' ? null : this.ctx;
   }
 
   public unlock() {
@@ -44,11 +55,13 @@ class SoundEngineClass {
   public setSettings(music: boolean, sfx: boolean) {
     this.musicEnabled = music;
     this.sfxEnabled = sfx;
-    if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(music ? 0.16 : 0, this.ctx.currentTime, 0.05);
-    }
-    if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime(sfx ? 0.55 : 0, this.ctx.currentTime, 0.05);
+    if (this.ctx && this.ctx.state !== 'closed') {
+      if (this.musicGain) {
+        this.musicGain.gain.setTargetAtTime(music ? 0.16 : 0, this.ctx.currentTime, 0.05);
+      }
+      if (this.sfxGain) {
+        this.sfxGain.gain.setTargetAtTime(sfx ? 0.55 : 0, this.ctx.currentTime, 0.05);
+      }
     }
     if (music && !this.musicTimer) {
       this.startMusic();

@@ -24,12 +24,14 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
       - name: Build
+        env:
+          VITE_BASE_PATH: /Flying-Chicken/
         run: npm run build
 
       - name: Upload artifact

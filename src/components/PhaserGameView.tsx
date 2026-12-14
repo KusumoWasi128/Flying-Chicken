@@ -76,6 +76,9 @@ export const PhaserGameView = React.forwardRef<PhaserGameHandle, PhaserGameViewP
         width: container.clientWidth || window.innerWidth,
         height: container.clientHeight || window.innerHeight,
         backgroundColor: '#38bdf8',
+        audio: {
+          noAudio: true,
+        },
         scale: {
           mode: Phaser.Scale.RESIZE,
           autoCenter: Phaser.Scale.CENTER_BOTH,

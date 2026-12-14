@@ -6,8 +6,12 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const basePath =
+    process.env.VITE_BASE_PATH ||
+    (process.env.GITHUB_ACTIONS === 'true' ? '/Flying-Chicken/' : '/');
+
   return {
-    base: '/Flying-Chicken/',
+    base: basePath,
     plugins: [
       react(),
       tailwindcss(),
@@ -21,17 +25,17 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/Flying-Chicken/',
+          id: basePath,
           name: 'Flying Chicken',
           short_name: 'FlyChicken',
           description:
-            'Game 2D physics puzzle ketapel melawan Babi dan Babi Hutan dengan 15 level dan mode offline penuh.',
+            'Game 2D physics puzzle ketapel melawan Babi dan Babi Hutan dengan 30 level dan mode offline penuh.',
           theme_color: '#0284C7',
           background_color: '#0C4A6E',
           display: 'fullscreen',
           orientation: 'landscape',
-          start_url: '/Flying-Chicken/',
-          scope: '/Flying-Chicken/',
+          start_url: basePath,
+          scope: basePath,
           categories: ['games', 'arcade', 'puzzle'],
           icons: [
             {
@@ -59,7 +63,7 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
-          navigateFallback: '/Flying-Chicken/index.html',
+          navigateFallback: `${basePath}index.html`,
         },
         devOptions: {
           enabled: true,

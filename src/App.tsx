@@ -32,10 +32,11 @@ import { LEVELS } from './game/levels/levelsData';
 import { useOfflineStatus, usePWAInstall } from './game/systems/OfflineManager';
 import { saveManager } from './game/systems/SaveManager';
 import type { GameSettings, HudSnapshot, LevelResult, PowerUpId, SaveData } from './game/types';
+import titleBackdrop from './assets/images/flying_chicken_backdrop_1796090963705.jpg';
 
 type Screen = 'TITLE_MENU' | 'LEVEL_SELECT' | 'PLAYING';
 
-const TITLE_BACKDROP = '/src/assets/images/flying_chicken_backdrop_1796090963705.jpg';
+const TITLE_BACKDROP = titleBackdrop;
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('TITLE_MENU');
