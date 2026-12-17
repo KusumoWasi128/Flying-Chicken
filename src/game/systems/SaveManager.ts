@@ -32,6 +32,8 @@ const DEFAULT_SAVE: SaveData = {
     iceDestroyed: 0,
     weakSpotHits: 0,
     portalWins: 0,
+    lavaMelted: 0,
+    blocksFrozen: 0,
   },
   settings: {
     musicEnabled: true,
@@ -63,9 +65,12 @@ function openIDB(): Promise<IDBDatabase | null> {
 function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
   if (!raw) return structuredClone(DEFAULT_SAVE);
   const completedLevels = Array.isArray(raw.completedLevels) ? raw.completedLevels : [];
-  let unlockedLevel = Math.max(1, Math.min(30, Number(raw.unlockedLevel) || 1));
+  let unlockedLevel = Math.max(1, Math.min(50, Number(raw.unlockedLevel) || 1));
   if (completedLevels.includes(20) && unlockedLevel < 21) {
     unlockedLevel = 21;
+  }
+  if (completedLevels.includes(30) && unlockedLevel < 31) {
+    unlockedLevel = 31;
   }
   const unlockedChickensSet = new Set<ChickenType>(
     Array.isArray(raw.unlockedChickens)
@@ -77,6 +82,8 @@ function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
   if (unlockedLevel >= 13) unlockedChickensSet.add('king_rocky');
   if (unlockedLevel >= 21 || completedLevels.includes(20)) unlockedChickensSet.add('thunder');
   if (unlockedLevel >= 26 || completedLevels.includes(25)) unlockedChickensSet.add('phoenix');
+  if (unlockedLevel >= 31 || completedLevels.includes(30)) unlockedChickensSet.add('aqua');
+  if (unlockedLevel >= 41 || completedLevels.includes(40)) unlockedChickensSet.add('frost');
   const unlockedChickens = Array.from(unlockedChickensSet);
 
   const starsByLevel = raw.starsByLevel ?? {};
@@ -103,6 +110,8 @@ function normalizeSave(raw: Partial<SaveData> | null | undefined): SaveData {
     iceDestroyed: Math.max(0, Number(raw.achievementStats?.iceDestroyed) || 0),
     weakSpotHits: Math.max(0, Number(raw.achievementStats?.weakSpotHits) || 0),
     portalWins: Math.max(0, Number(raw.achievementStats?.portalWins) || 0),
+    lavaMelted: Math.max(0, Number(raw.achievementStats?.lavaMelted) || 0),
+    blocksFrozen: Math.max(0, Number(raw.achievementStats?.blocksFrozen) || 0),
   };
 
   return {
@@ -231,7 +240,7 @@ class SaveManagerClass {
       [levelId]: bestStars,
     };
     const completedLevels = Array.from(new Set([...prev.completedLevels, levelId])).sort((a, b) => a - b);
-    const unlockedLevel = Math.min(30, Math.max(prev.unlockedLevel, levelId + 1));
+    const unlockedLevel = Math.min(50, Math.max(prev.unlockedLevel, levelId + 1));
 
     let newlyUnlockedChicken: ChickenType | undefined;
     const unlockedChickens = new Set<ChickenType>(prev.unlockedChickens);
@@ -254,6 +263,14 @@ class SaveManagerClass {
     if (levelId >= 25 && !unlockedChickens.has('phoenix')) {
       unlockedChickens.add('phoenix');
       newlyUnlockedChicken = 'phoenix';
+    }
+    if (levelId >= 30 && !unlockedChickens.has('aqua')) {
+      unlockedChickens.add('aqua');
+      newlyUnlockedChicken = 'aqua';
+    }
+    if (levelId >= 40 && !unlockedChickens.has('frost')) {
+      unlockedChickens.add('frost');
+      newlyUnlockedChicken = 'frost';
     }
 
     const totalScore = Object.values(highScoresByLevel).reduce((s, v) => s + v, 0);

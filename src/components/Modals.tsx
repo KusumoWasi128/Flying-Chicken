@@ -149,7 +149,15 @@ export const ResultModal: React.FC<ResultModalProps> = ({
             }`}
           >
             {result.won
-              ? result.levelId === 30
+              ? result.levelId === 50
+                ? 'Legenda Agung Level 50!'
+                : result.levelId === 45
+                ? 'Glacier Emperor Boar Tumbang!'
+                : result.levelId === 40
+                ? 'Molten Titan PIG Tumbang!'
+                : result.levelId === 35
+                ? 'Kraken Boar Admiral Tumbang!'
+                : result.levelId === 30
                 ? 'Kemenangan Agung!'
                 : result.levelId === 25
                 ? 'Cyber General PIG Tumbang!'
@@ -542,7 +550,7 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({ unlockedChickens, on
 
       <h3 className="mt-4 font-display text-lg font-black text-slate-800">Kelompok Musuh</h3>
       <p className="mt-1 text-xs sm:text-sm text-slate-700">
-        Lawan Babi Biasa, Babi Berhelm, Babi Penjaga, Babi Pekerja, Babi Hutan, Babi Hutan Lapis Baja, Babi Hutan Raksasa, Raja Babi Hutan (Lv. 15), babak "The Next Transform of PIG" melawan Ngefet PIG, Hybrid Ngefet PIG, & King Ngefet PIG (Lv. 16–20), Cyber Mecha PIG & Cyber General PIG (Lv. 21–25), hingga Void Ngefet PIG & Grand Finale Dark Emperor Overlord PIG di Level 30!
+        Lawan Babi Biasa, Babi Berhelm, Babi Penjaga, Babi Pekerja, Babi Hutan, Babi Hutan Lapis Baja, Babi Hutan Raksasa, Raja Babi Hutan (Lv. 15), babak &quot;The Next Transform of PIG&quot; melawan Ngefet PIG, Hybrid Ngefet PIG, &amp; King Ngefet PIG (Lv. 16–20), Cyber Mecha PIG &amp; Cyber General PIG (Lv. 21–25), Void Ngefet PIG &amp; Dark Emperor Overlord PIG (Lv. 30), Kraken Boar Admiral di Abyssal Reef (Lv. 35), Molten Titan PIG di Magma Foundry (Lv. 40), Glacier Emperor Boar di Frost Peak (Lv. 45), hingga True Final Boss Omega Singularity PIG di Level 50!
       </p>
 
       <div className="mt-4 rounded-2xl border-2 border-slate-300 bg-white p-3.5 text-xs sm:text-sm text-slate-700">
@@ -751,6 +759,10 @@ export const ShopAndMissionsModal: React.FC<ShopAndMissionsModalProps> = ({
                     progressLabel = `${Math.min(3, saveData.achievementStats.weakSpotHits)}/3 Kena`;
                   } else if (ach.id === 'star_collector_30') {
                     progressLabel = `${Math.min(30, totalStars)}/30 Bintang`;
+                  } else if (ach.id === 'lava_burn') {
+                    progressLabel = `${Math.min(5, saveData.achievementStats.lavaMelted)}/5 Lebur`;
+                  } else if (ach.id === 'frost_master') {
+                    progressLabel = `${Math.min(10, saveData.achievementStats.blocksFrozen)}/10 Beku`;
                   }
                 }
 

@@ -178,6 +178,47 @@ class SoundEngineClass {
           61.74, 0, 123.47, 0, 82.41, 0, 164.81, 0,
         ],
       },
+      abyssal: {
+        stepMs: 270,
+        leadType: 'sine',
+        bassType: 'sine',
+        leadDur: 0.36,
+        bassDur: 0.48,
+        // Underwater / crystalline Dorian chime arpeggio
+        melody: [
+          587.33, 698.46, 880.0, 1046.5, 880.0, 698.46, 659.25, 0,
+          523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 0,
+          440.0, 587.33, 698.46, 880.0, 1046.5, 880.0, 698.46, 0,
+          493.88, 587.33, 698.46, 880.0, 659.25, 0, 587.33, 0,
+        ],
+        bass: [
+          110.0, 0, 164.81, 0, 110.0, 0, 146.83, 0,
+          98.0, 0, 146.83, 0, 98.0, 0, 130.81, 0,
+          87.31, 0, 130.81, 0, 87.31, 0, 110.0, 0,
+          98.0, 0, 146.83, 0, 110.0, 0, 82.41, 0,
+        ],
+      },
+      volcanic: {
+        stepMs: 175,
+        leadType: 'sawtooth',
+        bassType: 'square',
+        leadDur: 0.14,
+        bassDur: 0.18,
+        hihat: true,
+        // Driving volcanic foundry percussion ostinato
+        melody: [
+          220.0, 0, 261.63, 293.66, 329.63, 293.66, 261.63, 207.65,
+          220.0, 261.63, 329.63, 440.0, 392.0, 329.63, 293.66, 0,
+          246.94, 0, 293.66, 329.63, 392.0, 329.63, 293.66, 246.94,
+          207.65, 220.0, 261.63, 207.65, 220.0, 0, 164.81, 0,
+        ],
+        bass: [
+          82.41, 82.41, 0, 110.0, 82.41, 82.41, 0, 98.0,
+          82.41, 82.41, 0, 123.47, 110.0, 0, 98.0, 0,
+          73.42, 73.42, 0, 110.0, 73.42, 73.42, 0, 98.0,
+          65.41, 0, 73.42, 0, 55.0, 0, 82.41, 0,
+        ],
+      },
     };
 
     const cfg = themeConfigs[this.currentTheme];
@@ -381,6 +422,15 @@ class SoundEngineClass {
       // Soaring mythic solar phoenix cry ("KIIAAAK!")
       this.scheduleChickenSyllable(ctx, now + 0.02, 0.34, 'sawtooth', 587.33, 1174.66, 880, 0.3, 1950);
       this.scheduleChickenSyllable(ctx, now + 0.04, 0.32, 'sine', 880, 1760, 1318.5, 0.26);
+    } else if (chicken === 'aqua') {
+      // Bubbly underwater rooster trill ("Blub-kok-koook!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.08, 'sine', 420, 760, 520, 0.32);
+      this.scheduleChickenSyllable(ctx, now + 0.11, 0.08, 'sine', 540, 960, 640, 0.32);
+      this.scheduleChickenSyllable(ctx, now + 0.2, 0.18, 'triangle', 620, 1120, 480, 0.3);
+    } else if (chicken === 'frost') {
+      // Crystalline icy owl-chicken chime ("Kriiing-kok!")
+      this.scheduleChickenSyllable(ctx, now + 0.02, 0.11, 'sine', 1180, 1560, 1320, 0.26);
+      this.scheduleChickenSyllable(ctx, now + 0.12, 0.22, 'triangle', 987.77, 1760, 1480, 0.28, 2200);
     }
   }
 
@@ -475,7 +525,54 @@ class SoundEngineClass {
         osc.start(now + idx * 0.03);
         osc.stop(now + idx * 0.03 + 0.23);
       });
+    } else if (chicken === 'aqua') {
+      // High-pressure hydro jet whoosh
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(1240, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+      env.gain.setValueAtTime(0.42, now);
+      env.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.connect(env);
+      env.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.31);
+    } else if (chicken === 'frost') {
+      // Crystalline freeze chime
+      [1567.98, 1975.53, 2349.32, 2793.83].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.85, now + idx * 0.04 + 0.22);
+        env.gain.setValueAtTime(0.25, now + idx * 0.04);
+        env.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.24);
+        osc.connect(env);
+        env.connect(this.sfxGain!);
+        osc.start(now + idx * 0.04);
+        osc.stop(now + idx * 0.04 + 0.25);
+      });
     }
+  }
+
+  public playLavaSizzle() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const env = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.22);
+    env.gain.setValueAtTime(0.32, now);
+    env.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(env);
+    env.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.25);
   }
 
   public playExplosion() {

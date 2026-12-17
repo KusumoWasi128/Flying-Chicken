@@ -86,6 +86,8 @@ export const ChickenPortrait: React.FC<{ type: ChickenType; size?: number; class
     king_rocky: { fill: '#DC2626', stroke: '#7F1D1D', comb: '#FBBF24', belly: '#FFE4E6' },
     thunder: { fill: '#06B6D4', stroke: '#164E63', comb: '#FDE047', belly: '#CFFAFE' },
     phoenix: { fill: '#F97316', stroke: '#7C2D12', comb: '#FEF08A', belly: '#FFEDD5' },
+    aqua: { fill: '#0EA5E9', stroke: '#0C4A6E', comb: '#22D3EE', belly: '#E0F2FE' },
+    frost: { fill: '#BAE6FD', stroke: '#0369A1', comb: '#38BDF8', belly: '#F8FAFC' },
   };
   const s = styles[type];
 
@@ -105,6 +107,15 @@ export const ChickenPortrait: React.FC<{ type: ChickenType; size?: number; class
           d="M16 32 L3 22 L11 33 L2 40 L15 43 Z"
           fill="#FACC15"
           stroke="#C2410C"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+      )}
+      {type === 'aqua' && (
+        <path
+          d="M16 34 L4 24 L10 35 L4 44 L17 42 Z"
+          fill="#22D3EE"
+          stroke="#0C4A6E"
           strokeWidth="2.2"
           strokeLinejoin="round"
         />
@@ -132,6 +143,22 @@ export const ChickenPortrait: React.FC<{ type: ChickenType; size?: number; class
           stroke="#9A3412"
           strokeWidth="2.2"
         />
+      ) : type === 'aqua' ? (
+        <path
+          d="M24 19 C22 6, 34 2, 39 14 L44 19 Z"
+          fill="#22D3EE"
+          stroke="#0C4A6E"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+      ) : type === 'frost' ? (
+        <polygon
+          points="24,18 22,7 29,14 33,2 37,14 44,7 41,19"
+          fill="#E0F2FE"
+          stroke="#0284C7"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
       ) : (
         <>
           <circle cx="32" cy="14" r="6" fill={s.comb} stroke={s.stroke} strokeWidth="2.5" />
@@ -144,7 +171,7 @@ export const ChickenPortrait: React.FC<{ type: ChickenType; size?: number; class
       <circle cx="40" cy="31" r="4.5" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.8" />
       <circle cx="30" cy="31" r="2" fill="#0F172A" />
       <circle cx="41" cy="31" r="2" fill="#0F172A" />
-      <path d="M23 24 L32 27 M46 24 L37 27" stroke={type === 'bomber' ? '#F97316' : type === 'thunder' ? '#FDE047' : '#0F172A'} strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M23 24 L32 27 M46 24 L37 27" stroke={type === 'bomber' ? '#F97316' : type === 'thunder' ? '#FDE047' : type === 'aqua' ? '#CFFAFE' : type === 'frost' ? '#0369A1' : '#0F172A'} strokeWidth="2.8" strokeLinecap="round" />
       <polygon points="34,34 48,38 35,43" fill="#FBBF24" stroke="#78350F" strokeWidth="2" strokeLinejoin="round" />
     </svg>
   );

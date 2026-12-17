@@ -148,6 +148,24 @@ function drawChickenTexture(
         radiusX: 33,
         radiusY: 30,
       },
+      aqua: {
+        top: '#67E8F9',
+        bottom: '#0284C7',
+        dark: '#0369A1',
+        belly: '#ECFEFF',
+        comb: '#22D3EE',
+        radiusX: 31,
+        radiusY: 29,
+      },
+      frost: {
+        top: '#F0F9FF',
+        bottom: '#38BDF8',
+        dark: '#0369A1',
+        belly: '#FFFFFF',
+        comb: '#BAE6FD',
+        radiusX: 32,
+        radiusY: 31,
+      },
     };
 
     const p = palette[type];
@@ -279,6 +297,36 @@ function drawChickenTexture(
       ctx.quadraticCurveTo(cx - 20, topY - 22, cx - 2, topY - 15);
       ctx.quadraticCurveTo(cx + 6, topY - 28, cx + 12, topY - 13);
       ctx.quadraticCurveTo(cx + 22, topY - 20, cx + 14, topY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'aqua') {
+      // Sleek ocean dorsal fin crest + snorkel goggles band
+      ctx.fillStyle = '#22D3EE';
+      ctx.strokeStyle = '#075985';
+      ctx.lineWidth = 2.6;
+      const topY = cy - p.radiusY + 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, topY);
+      ctx.quadraticCurveTo(cx - 6, topY - 22, cx + 14, topY - 14);
+      ctx.lineTo(cx + 8, topY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'frost') {
+      // Crystalline triple ice-crown shard
+      ctx.fillStyle = '#E0F2FE';
+      ctx.strokeStyle = '#0284C7';
+      ctx.lineWidth = 2.4;
+      const topY = cy - p.radiusY + 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, topY);
+      ctx.lineTo(cx - 16, topY - 17);
+      ctx.lineTo(cx - 5, topY - 8);
+      ctx.lineTo(cx + 2, topY - 24);
+      ctx.lineTo(cx + 8, topY - 8);
+      ctx.lineTo(cx + 18, topY - 16);
+      ctx.lineTo(cx + 14, topY);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -469,6 +517,10 @@ function drawChickenTexture(
           ? '#22D3EE'
           : type === 'phoenix'
           ? '#F97316'
+          : type === 'aqua'
+          ? '#22D3EE'
+          : type === 'frost'
+          ? '#E0F2FE'
           : '#E9D5FF';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
@@ -1280,6 +1332,219 @@ function drawCyberCosmicEnemyTexture(
   });
 }
 
+function drawExpansionBossTexture(
+  scene: Phaser.Scene,
+  type: 'kraken_boar' | 'molten_titan_pig' | 'glacier_emperor_boar' | 'omega_singularity_pig',
+  mood: EnemyMood
+) {
+  const size = type === 'omega_singularity_pig' ? 248 : 226;
+  const radius = type === 'omega_singularity_pig' ? 88 : 78;
+  const key = `enemy_${type}_${mood}`;
+
+  createDrawnTexture(scene, key, size, size, (ctx) => {
+    const cx = size / 2;
+    const cy = size / 2 + 4;
+    const footY = cy + radius - 4;
+
+    // Aura glow
+    const aura = ctx.createRadialGradient(cx, cy, radius * 0.3, cx, cy, radius + 24);
+    aura.addColorStop(
+      0,
+      type === 'omega_singularity_pig'
+        ? 'rgba(250, 204, 21, 0.45)'
+        : type === 'molten_titan_pig'
+        ? 'rgba(249, 115, 22, 0.45)'
+        : type === 'glacier_emperor_boar'
+        ? 'rgba(125, 211, 252, 0.45)'
+        : 'rgba(20, 184, 166, 0.4)'
+    );
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 3.4;
+
+    if (type === 'kraken_boar') {
+      // Deep-sea tentacles behind body
+      [-1, 1].forEach((dir) => {
+        ctx.fillStyle = '#0F766E';
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 24, cy + 28);
+        ctx.quadraticCurveTo(cx + dir * 74, cy + 38, cx + dir * 68, footY);
+        ctx.quadraticCurveTo(cx + dir * 44, footY - 8, cx + dir * 18, cy + 44);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 36, cy + 4);
+        ctx.quadraticCurveTo(cx + dir * 78, cy - 16, cx + dir * 72, cy + 26);
+        ctx.quadraticCurveTo(cx + dir * 52, cy + 22, cx + dir * 32, cy + 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      const grad = ctx.createRadialGradient(cx - 14, cy - 16, 10, cx, cy, 66);
+      grad.addColorStop(0, '#2DD4BF');
+      grad.addColorStop(1, '#115E59');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, 60, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pirate Admiral Tricorn Hat
+      ctx.fillStyle = '#1E293B';
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, cy - 36);
+      ctx.quadraticCurveTo(cx, cy - 92, cx + 56, cy - 36);
+      ctx.quadraticCurveTo(cx, cy - 26, cx - 56, cy - 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 52, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'molten_titan_pig') {
+      // Obsidian & glowing magma golem shoulders
+      [-1, 1].forEach((dir) => {
+        ctx.fillStyle = '#292524';
+        ctx.beginPath();
+        ctx.ellipse(cx + dir * 54, cy + 4, 20, 32, dir * -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      const grad = ctx.createRadialGradient(cx - 12, cy - 14, 10, cx, cy, 66);
+      grad.addColorStop(0, '#F97316');
+      grad.addColorStop(0.5, '#7C2D12');
+      grad.addColorStop(1, '#1C1917');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Magma crack crown
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, cy - 50);
+      ctx.lineTo(cx - 14, cy - 78);
+      ctx.lineTo(cx, cy - 58);
+      ctx.lineTo(cx + 14, cy - 78);
+      ctx.lineTo(cx + 28, cy - 50);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'glacier_emperor_boar') {
+      // Jagged frost crystal horns & icy body
+      [-1, 1].forEach((dir) => {
+        ctx.fillStyle = '#BAE6FD';
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 24, cy - 42);
+        ctx.lineTo(cx + dir * 58, cy - 82);
+        ctx.lineTo(cx + dir * 40, cy - 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      const grad = ctx.createRadialGradient(cx - 12, cy - 16, 8, cx, cy, 64);
+      grad.addColorStop(0, '#E0F2FE');
+      grad.addColorStop(0.55, '#0284C7');
+      grad.addColorStop(1, '#1E3A8A');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Omega Singularity PIG: Cosmic gold-violet deity with floating orbital rings
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 86, 26, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#E879F9';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 82, 26, 0.25, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 3.6;
+      const grad = ctx.createRadialGradient(cx - 12, cy - 18, 10, cx, cy, 70);
+      grad.addColorStop(0, '#FACC15');
+      grad.addColorStop(0.45, '#7E22CE');
+      grad.addColorStop(1, '#090418');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 66, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Singularity Crown Halo
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath();
+      ctx.moveTo(cx - 32, cy - 54);
+      ctx.lineTo(cx - 36, cy - 84);
+      ctx.lineTo(cx - 14, cy - 66);
+      ctx.lineTo(cx, cy - 94);
+      ctx.lineTo(cx + 14, cy - 66);
+      ctx.lineTo(cx + 36, cy - 84);
+      ctx.lineTo(cx + 32, cy - 54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Shared Boss Eyes + Snout + Tusks
+    [-1, 1].forEach((dir) => {
+      const ex = cx + dir * 22;
+      const ey = cy - 14;
+      ctx.fillStyle = mood === 'hurt' ? '#FDE047' : type === 'glacier_emperor_boar' ? '#38BDF8' : '#EF4444';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    ctx.fillStyle =
+      type === 'molten_titan_pig'
+        ? '#FB923C'
+        : type === 'glacier_emperor_boar'
+        ? '#7DD3FC'
+        : type === 'omega_singularity_pig'
+        ? '#F472B6'
+        : '#5EEAD4';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 8, 22, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath();
+    ctx.ellipse(cx - 7, cy + 8, 4.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 7, cy + 8, 4.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = type === 'omega_singularity_pig' ? '#FACC15' : '#FEFCE8';
+    [-1, 1].forEach((dir) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * 20, cy + 16);
+      ctx.lineTo(cx + dir * 38, cy - 8);
+      ctx.lineTo(cx + dir * 14, cy + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+  });
+}
+
 function drawEnemyTexture(
   scene: Phaser.Scene,
   type: EnemyType,
@@ -1297,6 +1562,15 @@ function drawEnemyTexture(
     type === 'emperor_overlord_pig'
   ) {
     drawCyberCosmicEnemyTexture(scene, type, mood);
+    return;
+  }
+  if (
+    type === 'kraken_boar' ||
+    type === 'molten_titan_pig' ||
+    type === 'glacier_emperor_boar' ||
+    type === 'omega_singularity_pig'
+  ) {
+    drawExpansionBossTexture(scene, type, mood);
     return;
   }
   const isBoss = type === 'boar_king';
@@ -1748,6 +2022,10 @@ function drawParticlesAndProps(scene: Phaser.Scene) {
     { key: 'p_feather_gold', color: '#FACC15', size: 15 },
     { key: 'p_feather_cyan', color: '#22D3EE', size: 14 },
     { key: 'p_feather_flame', color: '#FB923C', size: 15 },
+    { key: 'p_feather_aqua', color: '#38BDF8', size: 14 },
+    { key: 'p_feather_frost', color: '#E0F2FE', size: 15 },
+    { key: 'p_water', color: '#38BDF8', size: 22, circle: true },
+    { key: 'p_frost', color: '#E0F2FE', size: 20, circle: true },
   ];
 
   particleDefs.forEach(({ key, color, size, circle }) => {
@@ -1963,6 +2241,8 @@ export const TextureGenerator = {
       'king_rocky',
       'thunder',
       'phoenix',
+      'aqua',
+      'frost',
     ];
     const exprs: ChickenExpression[] = ['idle', 'pulled', 'flying', 'ability', 'impact', 'win', 'lose'];
     for (const c of chickens) {
@@ -1987,6 +2267,10 @@ export const TextureGenerator = {
       'cyber_general_pig',
       'void_ngefet_pig',
       'emperor_overlord_pig',
+      'kraken_boar',
+      'molten_titan_pig',
+      'glacier_emperor_boar',
+      'omega_singularity_pig',
     ];
     for (const en of enemies) {
       drawEnemyTexture(scene, en, 'healthy', false);

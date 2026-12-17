@@ -7,7 +7,9 @@ export type ChickenType =
   | 'quake'
   | 'king_rocky'
   | 'thunder'
-  | 'phoenix';
+  | 'phoenix'
+  | 'aqua'
+  | 'frost';
 
 export type EnemyType =
   | 'pig_normal'
@@ -24,11 +26,15 @@ export type EnemyType =
   | 'mecha_ngefet_pig'
   | 'cyber_general_pig'
   | 'void_ngefet_pig'
-  | 'emperor_overlord_pig';
+  | 'emperor_overlord_pig'
+  | 'kraken_boar'
+  | 'molten_titan_pig'
+  | 'glacier_emperor_boar'
+  | 'omega_singularity_pig';
 
 export type MaterialType = 'wood' | 'glass' | 'stone' | 'metal' | 'tnt' | 'energy' | 'ice';
 
-export type ArenaElementType = 'bumper' | 'fan' | 'portal';
+export type ArenaElementType = 'bumper' | 'fan' | 'portal' | 'lava';
 
 export interface ArenaElementDefinition {
   type: ArenaElementType;
@@ -40,6 +46,7 @@ export interface ArenaElementDefinition {
   dirX?: number;
   dirY?: number;
   strength?: number;
+  alternatePerTurn?: boolean;
   pairId?: string;
   color?: string;
 }
@@ -56,13 +63,19 @@ export type WorldTheme =
   | 'boss_arena'
   | 'pig_transform'
   | 'cyber_mecha'
-  | 'cosmic_citadel';
+  | 'cosmic_citadel'
+  | 'abyssal_reef'
+  | 'magma_foundry'
+  | 'frost_peak'
+  | 'omega_singularity';
 
-export type MusicTheme = 'classic' | 'tense' | 'cyber' | 'cosmic';
+export type MusicTheme = 'classic' | 'tense' | 'cyber' | 'cosmic' | 'abyssal' | 'volcanic';
 
 export function getMusicThemeForWorld(theme: WorldTheme): MusicTheme {
   if (theme === 'cyber_mecha') return 'cyber';
-  if (theme === 'cosmic_citadel') return 'cosmic';
+  if (theme === 'cosmic_citadel' || theme === 'omega_singularity') return 'cosmic';
+  if (theme === 'abyssal_reef' || theme === 'frost_peak') return 'abyssal';
+  if (theme === 'magma_foundry') return 'volcanic';
   if (
     theme === 'boar_territory' ||
     theme === 'iron_fortress' ||
@@ -120,7 +133,10 @@ export type AchievementId =
   | 'ice_breaker'
   | 'portal_trick'
   | 'star_collector_30'
-  | 'emperor_down';
+  | 'emperor_down'
+  | 'lava_burn'
+  | 'frost_master'
+  | 'omega_legend';
 
 export interface AchievementInfo {
   id: AchievementId;
@@ -148,7 +164,7 @@ export const ACHIEVEMENTS_CATALOG: AchievementInfo[] = [
   {
     id: 'king_slayer_2',
     title: 'Pembunuh Raja Kilat',
-    description: 'Menangkan level Bos (15, 20, 25, atau 30) dalam maksimal 2 lemparan.',
+    description: 'Menangkan level Bos (15, 20, 25, 30, 35, 40, 45, atau 50) dalam maksimal 2 lemparan.',
     rewardFeathers: 60,
     badgeColor: '#F59E0B',
   },
@@ -187,12 +203,35 @@ export const ACHIEVEMENTS_CATALOG: AchievementInfo[] = [
     rewardFeathers: 100,
     badgeColor: '#EC4899',
   },
+  {
+    id: 'lava_burn',
+    title: 'Jatuh ke Magma',
+    description: 'Leburkan total 5 blok atau musuh ke Kolam Lava.',
+    rewardFeathers: 40,
+    badgeColor: '#F97316',
+  },
+  {
+    id: 'frost_master',
+    title: 'Pembeku Benteng',
+    description: 'Bekukan total 10 balok keras menjadi es dengan Frost Chicken.',
+    rewardFeathers: 45,
+    badgeColor: '#67E8F9',
+  },
+  {
+    id: 'omega_legend',
+    title: 'Legenda Level 50',
+    description: 'Kalahkan Omega Singularity PIG di Level 50.',
+    rewardFeathers: 250,
+    badgeColor: '#FACC15',
+  },
 ];
 
 export interface AchievementStats {
   iceDestroyed: number;
   weakSpotHits: number;
   portalWins: number;
+  lavaMelted: number;
+  blocksFrozen: number;
 }
 
 export interface BlockDefinition {
@@ -365,6 +404,28 @@ export const CHICKEN_CATALOG: Record<ChickenType, ChickenInfo> = {
     color: '#F97316',
     accentColor: '#FEF08A',
     unlockLevel: 26,
+  },
+  aqua: {
+    id: 'aqua',
+    name: 'Aqua Jet Chicken',
+    role: 'Penembus Terumbu Dalam',
+    description: 'Ayam penyelam samudra. Ketuk di udara untuk menembakkan semburan air bertekanan tinggi yang mendorong dan merusak benteng di jalur depan!',
+    abilityName: 'Semburan Hydro',
+    hasAbility: true,
+    color: '#0EA5E9',
+    accentColor: '#A5F3FC',
+    unlockLevel: 31,
+  },
+  frost: {
+    id: 'frost',
+    name: 'Frost Chicken',
+    role: 'Pembeku Struktur Baja',
+    description: 'Ayam kristal es dari puncak salju. Ketuk di udara untuk membekukan batu, logam, dan energi di sekitarnya menjadi balok es rapuh!',
+    abilityName: 'Beku Kristal',
+    hasAbility: true,
+    color: '#BAE6FD',
+    accentColor: '#FFFFFF',
+    unlockLevel: 41,
   },
 };
 

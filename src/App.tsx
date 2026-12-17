@@ -383,17 +383,21 @@ export default function App() {
             </div>
           </div>
 
-          {/* 30 Level Grid */}
+          {/* 50 Level Grid */}
           <div className="flex-1 overflow-y-auto pb-4 pr-1">
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
               {LEVELS.map((lvl) => {
                 const unlocked = lvl.id <= saveData.unlockedLevel;
                 const stars = saveData.starsByLevel[lvl.id] ?? 0;
                 const best = saveData.highScoresByLevel[lvl.id] ?? 0;
-                const isFinalBoss = lvl.id === 15 || lvl.id === 20 || lvl.id === 25 || lvl.id === 30;
+                const isFinalBoss = [15, 20, 25, 30, 35, 40, 45, 50].includes(lvl.id);
                 const isNgefetArc = lvl.id >= 16 && lvl.id <= 19;
                 const isCyberArc = lvl.id >= 21 && lvl.id <= 24;
                 const isCosmicArc = lvl.id >= 26 && lvl.id <= 29;
+                const isAbyssalArc = lvl.id >= 31 && lvl.id <= 34;
+                const isMagmaArc = lvl.id >= 36 && lvl.id <= 39;
+                const isFrostArc = lvl.id >= 41 && lvl.id <= 44;
+                const isOmegaArc = lvl.id >= 46 && lvl.id <= 49;
 
                 return (
                   <button
@@ -403,10 +407,20 @@ export default function App() {
                     onClick={() => unlocked && startLevel(lvl.id)}
                     className={`flex min-h-[104px] flex-col items-center justify-between rounded-2xl border-3 p-3 text-center shadow-md transition-transform ${
                       unlocked
-                        ? lvl.id === 30
+                        ? lvl.id === 50
+                          ? 'border-amber-300 bg-gradient-to-b from-fuchsia-700 via-purple-900 to-slate-950 text-amber-100 ring-2 ring-amber-300/70 hover:scale-[1.03] active:scale-95'
+                          : lvl.id === 30
                           ? 'border-amber-300 bg-gradient-to-b from-rose-700 via-red-800 to-slate-950 text-amber-100 hover:scale-[1.03] active:scale-95'
                           : isFinalBoss
                           ? 'border-slate-900 bg-gradient-to-b from-rose-500 to-red-700 text-white hover:scale-[1.03] active:scale-95'
+                          : isOmegaArc
+                          ? 'border-fuchsia-300 bg-gradient-to-b from-purple-700 to-slate-950 text-fuchsia-50 hover:scale-[1.03] active:scale-95'
+                          : isFrostArc
+                          ? 'border-sky-200 bg-gradient-to-b from-sky-500 to-blue-900 text-white hover:scale-[1.03] active:scale-95'
+                          : isMagmaArc
+                          ? 'border-orange-300 bg-gradient-to-b from-orange-600 to-stone-950 text-amber-50 hover:scale-[1.03] active:scale-95'
+                          : isAbyssalArc
+                          ? 'border-teal-300 bg-gradient-to-b from-cyan-700 to-slate-950 text-cyan-50 hover:scale-[1.03] active:scale-95'
                           : isCosmicArc
                           ? 'border-indigo-300 bg-gradient-to-b from-violet-700 to-slate-950 text-white hover:scale-[1.03] active:scale-95'
                           : isCyberArc

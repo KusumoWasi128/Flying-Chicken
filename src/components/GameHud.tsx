@@ -140,13 +140,13 @@ export const GameHud: React.FC<GameHudProps> = ({
 
           <div className="hidden xl:flex flex-col px-1.5 py-0.5 text-white drop-shadow-[0_2px_2px_rgba(15,23,42,0.85)]">
             <span className="text-xs font-bold uppercase tracking-wide text-amber-300">
-              Level {hud.levelId}/30 · {hud.chapter}
+              Level {hud.levelId}/50 · {hud.chapter}
             </span>
             <span className="font-display text-base font-bold leading-tight">{hud.levelName}</span>
           </div>
         </div>
 
-        {/* Center Boss Bar (Levels 15-30) */}
+        {/* Center Boss Bar (Levels 15-50) */}
         {hud.bossHp !== null && hud.bossMaxHp !== null && (
           <div className="pointer-events-none order-3 lg:order-2 mx-auto flex flex-col items-center gap-1 rounded-xl border-2 border-slate-900 bg-slate-900/85 px-4 py-1.5 text-white shadow-lg min-w-[210px] sm:min-w-[260px]">
             <div className="flex w-full items-center justify-between text-xs font-bold gap-3">

@@ -76,9 +76,21 @@ interface WindZone {
   h: number;
   dirX: number;
   dirY: number;
+  baseDirX: number;
+  baseDirY: number;
+  alternatePerTurn?: boolean;
   strength: number;
   fanSprite: Phaser.GameObjects.Image;
   streakGfx: Phaser.GameObjects.Graphics;
+  phase: number;
+}
+
+interface LavaZone {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  gfx: Phaser.GameObjects.Graphics;
   phase: number;
 }
 
@@ -141,6 +153,10 @@ const ENEMY_PROPS: Record<
   cyber_general_pig: { hp: 12000, radius: 76, score: 320000, armor: true, isBoar: true, isBoss: true },
   void_ngefet_pig: { hp: 18000, radius: 72, score: 420000, armor: false, isBoar: true, isBoss: true },
   emperor_overlord_pig: { hp: 85000, radius: 84, score: 1200000, armor: true, isBoar: true, isBoss: true },
+  kraken_boar: { hp: 26000, radius: 78, score: 650000, armor: true, isBoar: true, isBoss: true },
+  molten_titan_pig: { hp: 42000, radius: 78, score: 820000, armor: true, isBoar: true, isBoss: true },
+  glacier_emperor_boar: { hp: 65000, radius: 78, score: 1050000, armor: true, isBoar: true, isBoss: true },
+  omega_singularity_pig: { hp: 160000, radius: 88, score: 2500000, armor: true, isBoar: true, isBoss: true },
 };
 
 const CHICKEN_PROPS: Record<ChickenType, { radius: number; density: number; power: number }> = {
@@ -153,6 +169,8 @@ const CHICKEN_PROPS: Record<ChickenType, { radius: number; density: number; powe
   king_rocky: { radius: 34, density: 0.0095, power: 16.5 },
   thunder: { radius: 29, density: 0.0044, power: 1.35 },
   phoenix: { radius: 30, density: 0.0048, power: 1.5 },
+  aqua: { radius: 29, density: 0.0044, power: 1.55 },
+  frost: { radius: 30, density: 0.0046, power: 1.5 },
 };
 
 export class GameScene extends Phaser.Scene {
@@ -167,6 +185,7 @@ export class GameScene extends Phaser.Scene {
   private activeChickens: ChickenEntity[] = [];
   private bumpers: BumperEntity[] = [];
   private windZones: WindZone[] = [];
+  private lavaZones: LavaZone[] = [];
   private portals: PortalNode[] = [];
   private queueSprites: Phaser.GameObjects.Image[] = [];
 
@@ -180,6 +199,7 @@ export class GameScene extends Phaser.Scene {
   private enemiesTotal = 0;
   private turnCount = 0;
   private bossRocksThrown = 0;
+  private omegaPhase2Triggered = false;
   private settleGraceUntil = 0;
   private flightStartAt = 0;
   private lowSpeedSince = 0;
@@ -205,6 +225,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private getKingRockyScale(): number {
+    if (this.level?.id === 50) return 50;
+    if (this.level?.id === 45) return 35;
     if (this.level?.id === 30) return 25;
     if (this.level?.id === 20) return 10;
     if (this.level?.id === 19) return 2;
@@ -234,6 +256,7 @@ export class GameScene extends Phaser.Scene {
     this.activeChickens = [];
     this.bumpers = [];
     this.windZones = [];
+    this.lavaZones = [];
     this.portals = [];
     this.queueSprites = [];
     this.remainingQueue = [...this.level.chickens];
@@ -245,6 +268,7 @@ export class GameScene extends Phaser.Scene {
     this.enemiesTotal = this.level.enemies.length;
     this.turnCount = 0;
     this.bossRocksThrown = 0;
+    this.omegaPhase2Triggered = false;
     this.settleGraceUntil = this.time.now + 900;
     this.activePointers.clear();
     this.dragPointerId = null;
@@ -548,7 +572,8 @@ export class GameScene extends Phaser.Scene {
     sprite.setDepth(7);
 
     const body = sprite.body as MatterJS.BodyType;
-    const hasBossMechanics = props.isBoss && [15, 20, 25, 30].includes(this.level.id);
+    const hasBossMechanics =
+      props.isBoss && [15, 20, 25, 30, 35, 40, 45, 50].includes(this.level.id);
     const entity: EnemyEntity = {
       kind: 'enemy',
       sprite,
@@ -613,9 +638,24 @@ export class GameScene extends Phaser.Scene {
         h,
         dirX,
         dirY,
+        baseDirX: dirX,
+        baseDirY: dirY,
+        alternatePerTurn: def.alternatePerTurn,
         strength: def.strength ?? 24,
         fanSprite,
         streakGfx,
+        phase: 0,
+      });
+    } else if (def.type === 'lava') {
+      const w = def.w ?? 160;
+      const h = def.h ?? 28;
+      const gfx = this.add.graphics().setDepth(4);
+      this.lavaZones.push({
+        x: worldX,
+        y: worldY,
+        w,
+        h,
+        gfx,
         phase: 0,
       });
     } else if (def.type === 'portal') {
@@ -966,6 +1006,132 @@ export class GameScene extends Phaser.Scene {
       });
       this.spawnFeathers(primary.sprite.x, primary.sprite.y, 'phoenix', 14);
       this.spawnPopup(primary.sprite.x, primary.sprite.y - 44, 'HUJAN BOLA API!', '#FB923C');
+    } else if (primary.type === 'aqua') {
+      // Pressurized Hydro Jet: boosts forward and blasts blocks/enemies along a piercing forward jet
+      const cx = primary.sprite.x;
+      const cy = primary.sprite.y;
+      const mag = Math.hypot(vx, vy) || 1;
+      const dirX = vx / mag;
+      const dirY = vy / mag;
+      const boost = Math.min(34, Math.max(22, mag * 1.65));
+      primary.sprite.setVelocity(dirX * boost, dirY * boost);
+
+      // Hydro stream graphics
+      const jetG = this.add.graphics().setDepth(22);
+      jetG.lineStyle(18, 0x38bdf8, 0.55);
+      jetG.beginPath();
+      jetG.moveTo(cx, cy);
+      jetG.lineTo(cx + dirX * 420, cy + dirY * 420);
+      jetG.strokePath();
+      jetG.lineStyle(7, 0xecfeff, 0.9);
+      jetG.beginPath();
+      jetG.moveTo(cx, cy);
+      jetG.lineTo(cx + dirX * 420, cy + dirY * 420);
+      jetG.strokePath();
+      this.tweens.add({
+        targets: jetG,
+        alpha: 0,
+        duration: 300,
+        onComplete: () => jetG.destroy(),
+      });
+
+      const waterEmitter = this.add.particles(cx, cy, 'p_water', {
+        speed: { min: 140, max: 360 },
+        scale: { start: 1.1, end: 0 },
+        alpha: { start: 0.9, end: 0 },
+        lifespan: 400,
+        quantity: 18,
+        emitting: false,
+      }).setDepth(21);
+      waterEmitter.explode(18);
+      this.time.delayedCall(500, () => waterEmitter.destroy());
+
+      for (const b of [...this.blocks]) {
+        if (b.destroyed) continue;
+        const bx = b.sprite.x - cx;
+        const by = b.sprite.y - cy;
+        const proj = bx * dirX + by * dirY;
+        const perp = Math.abs(bx * -dirY + by * dirX);
+        if (proj >= -20 && proj <= 440 && perp <= 85) {
+          this.damageBlock(b, 520);
+          if (!b.destroyed && b.sprite.body) {
+            b.sprite.applyForce(new Phaser.Math.Vector2(dirX * 0.14, dirY * 0.14 - 0.02));
+          }
+        }
+      }
+      for (const e of [...this.enemies]) {
+        if (e.defeated) continue;
+        const ex = e.sprite.x - cx;
+        const ey = e.sprite.y - cy;
+        const proj = ex * dirX + ey * dirY;
+        const perp = Math.abs(ex * -dirY + ey * dirX);
+        if (proj >= -20 && proj <= 440 && perp <= 95) {
+          this.damageEnemy(e, 950, false, 1.5);
+        }
+      }
+      this.spawnFeathers(cx, cy, 'aqua', 12);
+      this.spawnPopup(cx, cy - 42, 'SEMBURAN HYDRO!', '#38BDF8');
+    } else if (primary.type === 'frost') {
+      // Crystal Freeze Wave: freezes nearby tough blocks into brittle ice & chills enemies
+      const cx = primary.sprite.x;
+      const cy = primary.sprite.y;
+      const radius = 270;
+
+      const frostRing = this.add.circle(cx, cy, 24, 0xbae6fd, 0.45).setDepth(20);
+      frostRing.setStrokeStyle(5, 0xffffff, 0.95);
+      this.tweens.add({
+        targets: frostRing,
+        radius,
+        alpha: 0,
+        duration: 360,
+        ease: 'Cubic.easeOut',
+        onComplete: () => frostRing.destroy(),
+      });
+
+      const frostEmitter = this.add.particles(cx, cy, 'p_frost', {
+        speed: { min: 90, max: 280 },
+        scale: { start: 1.2, end: 0 },
+        alpha: { start: 1, end: 0 },
+        lifespan: 480,
+        quantity: 22,
+        emitting: false,
+      }).setDepth(21);
+      frostEmitter.explode(22);
+      this.time.delayedCall(560, () => frostEmitter.destroy());
+
+      let frozenCount = 0;
+      for (const b of this.blocks) {
+        if (b.destroyed) continue;
+        const d = Phaser.Math.Distance.Between(cx, cy, b.sprite.x, b.sprite.y);
+        if (d <= radius && b.material !== 'tnt' && b.material !== 'ice') {
+          b.material = 'ice';
+          b.hp = MATERIAL_PROPS.ice.hp;
+          b.maxHp = MATERIAL_PROPS.ice.hp;
+          b.damageStage = 0;
+          const iceTex = TextureGenerator.ensureBlockTexture(this, 'ice', b.w, b.h, 0);
+          b.sprite.setTexture(iceTex);
+          b.sprite.setFriction(MATERIAL_PROPS.ice.friction);
+          frozenCount++;
+        }
+      }
+      if (frozenCount > 0) {
+        saveManager.incrementAchievementStat('blocksFrozen', frozenCount).then((s) => {
+          if (s.achievementStats.blocksFrozen >= 10) {
+            this.grantLiveAchievements(['frost_master']);
+          }
+        });
+      }
+
+      for (const e of [...this.enemies]) {
+        if (e.defeated) continue;
+        const d = Phaser.Math.Distance.Between(cx, cy, e.sprite.x, e.sprite.y);
+        if (d <= radius) {
+          this.damageEnemy(e, 750, false, 1.35);
+        }
+      }
+      primary.sprite.setVelocity(vx * 1.15, Math.max(vy, 8));
+      this.spawnFeathers(cx, cy, 'frost', 12);
+      this.spawnPopup(cx, cy - 42, frozenCount > 0 ? `BEKU ${frozenCount} BLOK!` : 'BEKU KRISTAL!', '#E0F2FE');
     }
 
     this.emitHud();
@@ -1368,6 +1534,25 @@ export class GameScene extends Phaser.Scene {
     enemy.sprite.setTexture(`enemy_${enemy.type}_hurt${armorSuffix}`);
 
     if (enemy.isBoss) {
+      if (
+        this.level.id === 50 &&
+        enemy.type === 'omega_singularity_pig' &&
+        !this.omegaPhase2Triggered &&
+        enemy.hp <= enemy.maxHp * 0.5
+      ) {
+        this.omegaPhase2Triggered = true;
+        this.matter.world.setGravity(0, GRAVITY_Y * 0.35, 0.001);
+        enemy.shieldHp = 4500;
+        enemy.shieldMaxHp = 4500;
+        soundEngine.playShield(true);
+        this.cameras.main.shake(320, 0.018);
+        this.spawnPopup(
+          enemy.sprite.x,
+          enemy.sprite.y - enemy.radius - 44,
+          'FASE 2: SINGULARITAS GRAVITASI!',
+          '#FACC15'
+        );
+      }
       this.cameras.main.shake(150, 0.008);
       this.tweens.add({
         targets: enemy.sprite,
@@ -1453,6 +1638,8 @@ export class GameScene extends Phaser.Scene {
       king_rocky: 'p_feather_gold',
       thunder: 'p_feather_cyan',
       phoenix: 'p_feather_flame',
+      aqua: 'p_feather_aqua',
+      frost: 'p_feather_frost',
     };
     const emitter = this.add.particles(x, y, map[type], {
       speed: { min: 40, max: 170 },
@@ -1563,6 +1750,67 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    // Animate & evaluate molten Lava Pools (blocks/enemies touching lava burn instantly!)
+    for (const lz of this.lavaZones) {
+      lz.phase += dtSec * 3.4;
+      lz.gfx.clear();
+      const left = lz.x - lz.w * 0.5;
+      const top = lz.y - lz.h * 0.5;
+      lz.gfx.fillStyle(0x991b1b, 0.95);
+      lz.gfx.fillRoundedRect(left - 4, top - 2, lz.w + 8, lz.h + 10, 10);
+      lz.gfx.fillStyle(0xf97316, 0.95);
+      lz.gfx.fillRoundedRect(left, top, lz.w, lz.h, 8);
+      lz.gfx.fillStyle(0xfef08a, 0.85);
+      for (let bx = left + 18; bx < left + lz.w - 14; bx += 34) {
+        const waveY = top + 7 + Math.sin(lz.phase + bx * 0.08) * 3.5;
+        lz.gfx.fillCircle(bx, waveY, 6 + Math.sin(lz.phase * 1.3 + bx) * 2);
+      }
+
+      for (const b of [...this.blocks]) {
+        if (b.destroyed) continue;
+        if (
+          Math.abs(b.sprite.x - lz.x) <= lz.w * 0.5 &&
+          Math.abs(b.sprite.y - lz.y) <= lz.h * 0.7 + b.h * 0.35
+        ) {
+          soundEngine.playLavaSizzle();
+          this.spawnPopup(b.sprite.x, lz.y - 26, 'LEBUR MAGMA!', '#FB923C');
+          this.damageBlock(b, b.hp + 999);
+          saveManager.incrementAchievementStat('lavaMelted', 1).then((s) => {
+            if (s.achievementStats.lavaMelted >= 5) {
+              this.grantLiveAchievements(['lava_burn']);
+            }
+          });
+        }
+      }
+      for (const e of [...this.enemies]) {
+        if (e.defeated) continue;
+        if (
+          Math.abs(e.sprite.x - lz.x) <= lz.w * 0.5 &&
+          Math.abs(e.sprite.y - lz.y) <= lz.h * 0.7 + e.radius * 0.5
+        ) {
+          soundEngine.playLavaSizzle();
+          this.spawnPopup(e.sprite.x, lz.y - 30, 'TERBAKAR LAVA!', '#F97316');
+          this.damageEnemy(e, e.maxHp + 999, true);
+          saveManager.incrementAchievementStat('lavaMelted', 1).then((s) => {
+            if (s.achievementStats.lavaMelted >= 5) {
+              this.grantLiveAchievements(['lava_burn']);
+            }
+          });
+        }
+      }
+    }
+
+    // Subtle underwater buoyancy for wood blocks in Abyssal Reef levels
+    if (this.level.theme === 'abyssal_reef') {
+      for (const b of this.blocks) {
+        if (b.destroyed || !b.sprite.body || b.material !== 'wood') continue;
+        const body = b.sprite.body as MatterJS.BodyType;
+        if (body.velocity.y > 0.35) {
+          b.sprite.setVelocity(body.velocity.x * 0.992, body.velocity.y * 0.94);
+        }
+      }
+    }
+
     // Out-of-bounds enemy defeat check & Boss active Weak Spot / Shield graphics
     for (const enemy of this.enemies) {
       if (enemy.defeated) continue;
@@ -1665,7 +1913,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private triggerBossCounterTurn() {
-    if (![15, 20, 25, 30].includes(this.level.id)) return;
+    if (![15, 20, 25, 30, 35, 40, 45, 50].includes(this.level.id)) return;
     const aliveBoss = this.enemies.find((e) => e.isBoss && !e.defeated);
     if (!aliveBoss) return;
 
@@ -1677,6 +1925,10 @@ export class GameScene extends Phaser.Scene {
           20: 1800,
           25: 1200,
           30: 3800,
+          35: 2800,
+          40: 4200,
+          45: 5600,
+          50: 11000,
         };
         const shieldVal = shieldMap[this.level.id] ?? 200;
         aliveBoss.shieldHp = shieldVal;
@@ -1746,6 +1998,20 @@ export class GameScene extends Phaser.Scene {
     if (this.remainingQueue.length > 0) {
       this.turnCount++;
       this.triggerBossCounterTurn();
+
+      // Rotate alternating storm wind fans on turn boundary
+      for (const wz of this.windZones) {
+        if (!wz.alternatePerTurn) continue;
+        if (this.turnCount % 2 === 1) {
+          wz.dirX = -wz.baseDirY;
+          wz.dirY = wz.baseDirX;
+        } else {
+          wz.dirX = wz.baseDirX;
+          wz.dirY = wz.baseDirY;
+        }
+        this.spawnPopup(wz.x, wz.y - wz.h * 0.4, 'ANGIN BERUBAH!', '#BAE6FD');
+      }
+
       this.phase = 'aiming';
       this.camTargetX = ARENA_CENTER_X;
       this.loadNextChicken();
@@ -1790,7 +2056,7 @@ export class GameScene extends Phaser.Scene {
 
       const totalStars = Object.values(res.save.starsByLevel).reduce((sum, s) => sum + s, 0);
       const endCandidates: AchievementId[] = ['first_win'];
-      if ([15, 20, 25, 30].includes(this.level.id) && this.shotsFired <= 2) {
+      if ([15, 20, 25, 30, 35, 40, 45, 50].includes(this.level.id) && this.shotsFired <= 2) {
         endCandidates.push('king_slayer_2');
       }
       if (totalStars >= 30) {
@@ -1798,6 +2064,9 @@ export class GameScene extends Phaser.Scene {
       }
       if (this.level.id === 30) {
         endCandidates.push('emperor_down');
+      }
+      if (this.level.id === 50) {
+        endCandidates.push('omega_legend');
       }
 
       const achRes = await saveManager.unlockAchievements(endCandidates);
@@ -1833,6 +2102,10 @@ export class GameScene extends Phaser.Scene {
   private emitHud() {
     const aliveBosses = this.enemies.filter((e) => e.isBoss && !e.defeated);
     const bossPriority: EnemyType[] = [
+      'omega_singularity_pig',
+      'glacier_emperor_boar',
+      'molten_titan_pig',
+      'kraken_boar',
       'emperor_overlord_pig',
       'cyber_general_pig',
       'void_ngefet_pig',
@@ -1843,6 +2116,10 @@ export class GameScene extends Phaser.Scene {
       'boar_king',
     ];
     const bossNameMap: Partial<Record<EnemyType, string>> = {
+      omega_singularity_pig: 'Omega Singularity PIG',
+      glacier_emperor_boar: 'Glacier Emperor Boar',
+      molten_titan_pig: 'Molten Titan PIG',
+      kraken_boar: 'Kraken Boar Admiral',
       emperor_overlord_pig: 'Dark Emperor Overlord PIG',
       cyber_general_pig: 'Cyber General PIG',
       void_ngefet_pig: 'Void Ngefet PIG',
@@ -1878,7 +2155,9 @@ export class GameScene extends Phaser.Scene {
         this.activeChickens[0].type === 'quake' ||
         this.activeChickens[0].type === 'king_rocky' ||
         this.activeChickens[0].type === 'thunder' ||
-        this.activeChickens[0].type === 'phoenix');
+        this.activeChickens[0].type === 'phoenix' ||
+        this.activeChickens[0].type === 'aqua' ||
+        this.activeChickens[0].type === 'frost');
 
     const save = saveManager.get();
     const activePrimaryBoss = sameTypeBosses.find((b) => !b.defeated) ?? null;
@@ -1889,7 +2168,7 @@ export class GameScene extends Phaser.Scene {
     const bossShieldMaxHp =
       bossShieldHp && activePrimaryBoss ? activePrimaryBoss.shieldMaxHp ?? null : null;
     const bossMechanicHint =
-      activePrimaryBoss && [15, 20, 25, 30].includes(this.level.id)
+      activePrimaryBoss && [15, 20, 25, 30, 35, 40, 45, 50].includes(this.level.id)
         ? bossShieldHp
           ? 'Perisai Aktif! Bidik Titik Lemah (2.5x) atau hancurkan dengan Petir/Ledakan'
           : 'Incar Titik Lemah berkilau di atas bos untuk Damage 2.5x!'

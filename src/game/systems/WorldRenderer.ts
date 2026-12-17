@@ -15,7 +15,20 @@ interface ThemePalette {
   groundDirt: number;
   groundTurf: number;
   turfHighlight: number;
-  accentProp: 'trees' | 'pine' | 'banners' | 'rocks' | 'steel' | 'volcano' | 'crystals' | 'cyber' | 'cosmic';
+  accentProp:
+    | 'trees'
+    | 'pine'
+    | 'banners'
+    | 'rocks'
+    | 'steel'
+    | 'volcano'
+    | 'crystals'
+    | 'cyber'
+    | 'cosmic'
+    | 'coral'
+    | 'magma'
+    | 'glacier'
+    | 'omega';
 }
 
 const THEMES: Record<WorldTheme, ThemePalette> = {
@@ -139,6 +152,54 @@ const THEMES: Record<WorldTheme, ThemePalette> = {
     turfHighlight: 0xf472b6,
     accentProp: 'cosmic',
   },
+  abyssal_reef: {
+    skyTop: 0x042f2e,
+    skyBottom: 0x0891b2,
+    sunColor: 0xa5f3fc,
+    farHill: 0x0e7490,
+    midHill: 0x155e75,
+    nearHill: 0x164e63,
+    groundDirt: 0x083344,
+    groundTurf: 0x0d9488,
+    turfHighlight: 0x5eead4,
+    accentProp: 'coral',
+  },
+  magma_foundry: {
+    skyTop: 0x1c1917,
+    skyBottom: 0x991b1b,
+    sunColor: 0xfb923c,
+    farHill: 0x450a0a,
+    midHill: 0x292524,
+    nearHill: 0x1c1917,
+    groundDirt: 0x1c1917,
+    groundTurf: 0x7f1d1d,
+    turfHighlight: 0xf97316,
+    accentProp: 'magma',
+  },
+  frost_peak: {
+    skyTop: 0x0f172a,
+    skyBottom: 0x7dd3fc,
+    sunColor: 0xf0f9ff,
+    farHill: 0xbae6fd,
+    midHill: 0x38bdf8,
+    nearHill: 0x0284c7,
+    groundDirt: 0x1e3a8a,
+    groundTurf: 0xe0f2fe,
+    turfHighlight: 0xffffff,
+    accentProp: 'glacier',
+  },
+  omega_singularity: {
+    skyTop: 0x02010a,
+    skyBottom: 0x581c87,
+    sunColor: 0xfacc15,
+    farHill: 0x2e1065,
+    midHill: 0x170936,
+    nearHill: 0x090418,
+    groundDirt: 0x090418,
+    groundTurf: 0x4c1d95,
+    turfHighlight: 0xfacc15,
+    accentProp: 'omega',
+  },
 };
 
 export function renderThemedWorld(scene: Phaser.Scene, theme: WorldTheme): Phaser.GameObjects.Container[] {
@@ -149,20 +210,39 @@ export function renderThemedWorld(scene: Phaser.Scene, theme: WorldTheme): Phase
   sky.fillGradientStyle(pal.skyTop, pal.skyTop, pal.skyBottom, pal.skyBottom, 1);
   sky.fillRect(-400, -400, WORLD_WIDTH + 800, GROUND_Y + 420);
 
-  // Sun / Moon / Cosmic Planet glow
-  if (theme === 'cosmic_citadel') {
-    // Starfield
-    for (let sx = -200; sx < WORLD_WIDTH + 300; sx += 95) {
+  // Sun / Moon / Cosmic Planet / Aurora / Singularity glow
+  if (theme === 'cosmic_citadel' || theme === 'omega_singularity') {
+    for (let sx = -200; sx < WORLD_WIDTH + 300; sx += 90) {
       const sy = 35 + ((Math.abs(sx) * 29) % 340);
-      sky.fillStyle(0xffffff, 0.75);
+      sky.fillStyle(theme === 'omega_singularity' && sx % 180 === 0 ? 0xfacc15 : 0xffffff, 0.78);
       sky.fillCircle(sx, sy, (Math.abs(sx) % 3) + 1.2);
     }
-    sky.fillStyle(0xa855f7, 0.25);
-    sky.fillCircle(1480, 175, 132);
-    sky.fillStyle(pal.sunColor, 0.92);
+    sky.fillStyle(theme === 'omega_singularity' ? 0xf59e0b : 0xa855f7, 0.24);
+    sky.fillCircle(1480, 175, 138);
+    sky.fillStyle(pal.sunColor, 0.94);
     sky.fillCircle(1480, 175, 58);
-    sky.lineStyle(7, 0xf472b6, 0.65);
-    sky.strokeEllipse(1480, 175, 195, 42);
+    sky.lineStyle(7, theme === 'omega_singularity' ? 0xfde047 : 0xf472b6, 0.7);
+    sky.strokeEllipse(1480, 175, 210, 46);
+    if (theme === 'omega_singularity') {
+      sky.lineStyle(4, 0xc084fc, 0.65);
+      sky.strokeEllipse(1480, 175, 160, 86);
+    }
+  } else if (theme === 'abyssal_reef') {
+    // Underwater sunbeams & rising caustic bubbles
+    sky.fillStyle(pal.sunColor, 0.22);
+    sky.fillCircle(1460, 120, 150);
+    for (let rx = 250; rx <= 1850; rx += 320) {
+      sky.fillStyle(0x67e8f9, 0.08);
+      sky.fillTriangle(rx, -120, rx - 90, GROUND_Y, rx + 110, GROUND_Y);
+    }
+  } else if (theme === 'frost_peak') {
+    // Aurora borealis ribbons
+    sky.fillStyle(0x34d399, 0.16);
+    sky.fillEllipse(850, 135, 920, 120);
+    sky.fillStyle(0x38bdf8, 0.16);
+    sky.fillEllipse(1350, 165, 860, 110);
+    sky.fillStyle(pal.sunColor, 0.9);
+    sky.fillCircle(1480, 165, 54);
   } else {
     sky.fillStyle(pal.sunColor, 0.25);
     sky.fillCircle(1480, 175, 118);
@@ -170,27 +250,44 @@ export function renderThemedWorld(scene: Phaser.Scene, theme: WorldTheme): Phase
     sky.fillCircle(1480, 175, 58);
   }
 
-  // Drifting clouds / cyber haze
+  // Drifting clouds / underwater bubbles / embers / snowflakes
   const clouds: Phaser.GameObjects.Container[] = [];
   for (let i = 0; i < 7; i++) {
     const c = scene.add.container(140 + i * 290, 105 + (i % 3) * 52).setDepth(-45);
     const cg = scene.add.graphics();
-    cg.fillStyle(
-      theme === 'boss_arena' || theme === 'iron_fortress'
-        ? 0xe2e8f0
-        : theme === 'pig_transform'
-        ? 0xe9d5ff
-        : theme === 'cyber_mecha'
-        ? 0x7dd3fc
-        : theme === 'cosmic_citadel'
-        ? 0xc084fc
-        : 0xffffff,
-      theme === 'cosmic_citadel' ? 0.35 : 0.85
-    );
-    cg.fillCircle(0, 0, 28);
-    cg.fillCircle(26, -8, 34);
-    cg.fillCircle(56, 2, 24);
-    cg.fillRoundedRect(-22, 0, 100, 26, 13);
+    if (theme === 'abyssal_reef') {
+      cg.lineStyle(2.5, 0xa5f3fc, 0.65);
+      cg.fillStyle(0x67e8f9, 0.25);
+      cg.fillCircle(0, 0, 16);
+      cg.strokeCircle(0, 0, 16);
+      cg.fillCircle(28, 22, 10);
+      cg.strokeCircle(28, 22, 10);
+      cg.fillCircle(-18, 28, 12);
+      cg.strokeCircle(-18, 28, 12);
+    } else {
+      cg.fillStyle(
+        theme === 'boss_arena' || theme === 'iron_fortress'
+          ? 0xe2e8f0
+          : theme === 'magma_foundry'
+          ? 0xfca5a5
+          : theme === 'frost_peak'
+          ? 0xf0f9ff
+          : theme === 'pig_transform'
+          ? 0xe9d5ff
+          : theme === 'cyber_mecha'
+          ? 0x7dd3fc
+          : theme === 'cosmic_citadel' || theme === 'omega_singularity'
+          ? 0xc084fc
+          : 0xffffff,
+        theme === 'cosmic_citadel' || theme === 'omega_singularity' || theme === 'magma_foundry'
+          ? 0.35
+          : 0.85
+      );
+      cg.fillCircle(0, 0, 28);
+      cg.fillCircle(26, -8, 34);
+      cg.fillCircle(56, 2, 24);
+      cg.fillRoundedRect(-22, 0, 100, 26, 13);
+    }
     c.add(cg);
     clouds.push(c);
   }
@@ -287,6 +384,44 @@ export function renderThemedWorld(scene: Phaser.Scene, theme: WorldTheme): Phase
       propG.fillCircle(x, GROUND_Y - 210, 16);
       propG.lineStyle(2.5, 0xfef08a, 0.65);
       propG.strokeCircle(x, GROUND_Y - 210, 24);
+    }
+  } else if (pal.accentProp === 'coral') {
+    for (let x = 440; x <= 1880; x += 240) {
+      propG.fillStyle(0x0f766e, 0.85);
+      propG.fillRoundedRect(x - 10, GROUND_Y - 125, 20, 125, 10);
+      propG.fillRoundedRect(x - 34, GROUND_Y - 95, 16, 65, 8);
+      propG.fillRoundedRect(x + 18, GROUND_Y - 108, 16, 78, 8);
+      propG.fillStyle(0xf472b6, 0.65);
+      propG.fillCircle(x, GROUND_Y - 130, 12);
+      propG.fillCircle(x - 26, GROUND_Y - 98, 9);
+      propG.fillCircle(x + 26, GROUND_Y - 110, 9);
+    }
+  } else if (pal.accentProp === 'magma') {
+    for (let x = 520; x <= 1840; x += 310) {
+      propG.fillStyle(0x1c1917, 0.92);
+      propG.fillTriangle(x - 105, GROUND_Y, x, GROUND_Y - 205, x + 105, GROUND_Y);
+      propG.fillStyle(0xf97316, 0.75);
+      propG.fillCircle(x, GROUND_Y - 196, 20);
+      propG.fillStyle(0xfef08a, 0.65);
+      propG.fillCircle(x, GROUND_Y - 224, 10);
+    }
+  } else if (pal.accentProp === 'glacier') {
+    for (let x = 480; x <= 1860; x += 250) {
+      propG.fillStyle(0x7dd3fc, 0.72);
+      propG.fillTriangle(x - 44, GROUND_Y, x, GROUND_Y - 185, x + 44, GROUND_Y);
+      propG.fillStyle(0xe0f2fe, 0.85);
+      propG.fillTriangle(x - 18, GROUND_Y, x + 6, GROUND_Y - 155, x + 28, GROUND_Y);
+    }
+  } else if (pal.accentProp === 'omega') {
+    for (let x = 470; x <= 1870; x += 260) {
+      propG.fillStyle(0x1e1b4b, 0.9);
+      propG.fillRect(x - 18, GROUND_Y - 190, 36, 190);
+      propG.lineStyle(2.5, 0xfacc15, 0.75);
+      propG.strokeRect(x - 18, GROUND_Y - 190, 36, 190);
+      propG.fillStyle(0xfacc15, 0.85);
+      propG.fillCircle(x, GROUND_Y - 225, 13);
+      propG.lineStyle(2, 0xe879f9, 0.7);
+      propG.strokeCircle(x, GROUND_Y - 225, 22);
     }
   }
 
